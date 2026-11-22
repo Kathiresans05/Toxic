@@ -1457,17 +1457,20 @@ class ProfileTabView extends StatelessWidget {
     String role = 'Friendly Listener & Companion';
     if (user['bio'] != null && user['bio'].toString().trim().isNotEmpty) {
       role = user['bio'].toString().trim();
-    } else if (user['categories'] != null &&
-        (user['categories'] as List).isNotEmpty) {
+    } else if (user['categories'] is List && (user['categories'] as List).isNotEmpty) {
       role = (user['categories'] as List).join(', ');
+    } else if (user['categories'] is String && (user['categories'] as String).trim().isNotEmpty) {
+      role = user['categories'] as String;
     }
     final String photoUrl = user['profilePhotoUrl'] ?? '';
     final String firstLetter = name.isNotEmpty ? name[0].toUpperCase() : 'E';
     final String experienceYears = user['experienceYears']?.toString() ?? '1+';
-    final String languages =
-        user['languages'] != null && (user['languages'] as List).isNotEmpty
-        ? (user['languages'] as List).join(', ')
-        : 'Tamil, English';
+    String languages = 'Tamil, English';
+    if (user['languages'] is List && (user['languages'] as List).isNotEmpty) {
+      languages = (user['languages'] as List).join(', ');
+    } else if (user['languages'] is String && (user['languages'] as String).trim().isNotEmpty) {
+      languages = user['languages'] as String;
+    }
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),

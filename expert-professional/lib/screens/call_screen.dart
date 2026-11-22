@@ -46,7 +46,7 @@ class _CallScreenState extends State<CallScreen> {
   bool _isSpeakerActive = true;
   bool _isMuted = false;
   bool _isBluetoothActive = false;
-  
+
   RtcEngine? _engine;
   int? _remoteUid;
   int? _dataStreamId;
@@ -73,7 +73,8 @@ class _CallScreenState extends State<CallScreen> {
         setState(() {
           _secondsElapsed++;
           // Expert earning per minute after Admin commission
-          final expertRatePerMin = widget.pricePerMinute * (1 - (_adminCommissionPercent / 100));
+          final expertRatePerMin =
+              widget.pricePerMinute * (1 - (_adminCommissionPercent / 100));
           _accumulatedEarnings += expertRatePerMin / 60;
         });
       }
@@ -102,10 +103,12 @@ class _CallScreenState extends State<CallScreen> {
       debugPrint('Expert Microphone permission status: $micStatus');
 
       _engine = createAgoraRtcEngine();
-      await _engine!.initialize(const RtcEngineContext(
-        appId: appId,
-        channelProfile: ChannelProfileType.channelProfileCommunication,
-      ));
+      await _engine!.initialize(
+        const RtcEngineContext(
+          appId: appId,
+          channelProfile: ChannelProfileType.channelProfileCommunication,
+        ),
+      );
 
       _engine!.registerEventHandler(
         RtcEngineEventHandler(
@@ -119,7 +122,10 @@ class _CallScreenState extends State<CallScreen> {
             if (err == ErrorCodeType.errInvalidToken ||
                 err == ErrorCodeType.errTokenExpired) {
               debugPrint("Expert renewing Agora token with fresh token...");
-              final freshToken = AgoraTokenService.buildToken(channelName: widget.channelName, uid: 0);
+              final freshToken = AgoraTokenService.buildToken(
+                channelName: widget.channelName,
+                uid: 0,
+              );
               try {
                 await _engine?.renewToken(freshToken);
                 if (mounted) {
@@ -149,16 +155,24 @@ class _CallScreenState extends State<CallScreen> {
               }
             }
           },
-          onConnectionStateChanged: (RtcConnection connection, ConnectionStateType state, ConnectionChangedReasonType reason) {
-            debugPrint("Expert Agora Connection State: $state, reason: $reason");
-          },
+          onConnectionStateChanged:
+              (
+                RtcConnection connection,
+                ConnectionStateType state,
+                ConnectionChangedReasonType reason,
+              ) {
+                debugPrint(
+                  "Expert Agora Connection State: $state, reason: $reason",
+                );
+              },
           onJoinChannelSuccess: (RtcConnection connection, int elapsed) async {
-            debugPrint("Expert local user ${connection.localUid} joined successfully in channel: ${connection.channelId}");
+            debugPrint(
+              "Expert local user ${connection.localUid} joined successfully in channel: ${connection.channelId}",
+            );
             try {
-              _dataStreamId = await _engine?.createDataStream(const DataStreamConfig(
-                syncWithAudio: true,
-                ordered: true,
-              ));
+              _dataStreamId = await _engine?.createDataStream(
+                const DataStreamConfig(syncWithAudio: true, ordered: true),
+              );
             } catch (e) {
               debugPrint("Expert createDataStream non-fatal error: $e");
             }
@@ -169,12 +183,16 @@ class _CallScreenState extends State<CallScreen> {
             _engine?.muteAllRemoteAudioStreams(false);
             if (mounted) {
               setState(() {
-                _agoraStatus = _remoteUid != null ? 'Voice Connected (Live)' : 'Connected, waiting for customer...';
+                _agoraStatus = _remoteUid != null
+                    ? 'Voice Connected (Live)'
+                    : 'Connected, waiting for customer...';
               });
             }
           },
           onUserJoined: (RtcConnection connection, int remoteUid, int elapsed) {
-            debugPrint("Expert remote user $remoteUid joined successfully in channel: ${connection.channelId}");
+            debugPrint(
+              "Expert remote user $remoteUid joined successfully in channel: ${connection.channelId}",
+            );
             _engine?.setEnableSpeakerphone(true);
             _engine?.adjustPlaybackSignalVolume(100);
             _engine?.muteRemoteAudioStream(uid: remoteUid, mute: false);
@@ -185,114 +203,151 @@ class _CallScreenState extends State<CallScreen> {
               });
             }
           },
-          onRemoteAudioStateChanged: (RtcConnection connection, int remoteUid, RemoteAudioState state, RemoteAudioStateReason reason, int elapsed) {
-            debugPrint("Expert Remote Audio state: uid $remoteUid, state $state, reason $reason");
-            if (state == RemoteAudioState.remoteAudioStateDecoding || state == RemoteAudioState.remoteAudioStateStarting) {
-              _engine?.setEnableSpeakerphone(true);
-              _engine?.adjustPlaybackSignalVolume(100);
-              _engine?.muteRemoteAudioStream(uid: remoteUid, mute: false);
-              if (mounted && _remoteUid == null) {
+          onRemoteAudioStateChanged:
+              (
+                RtcConnection connection,
+                int remoteUid,
+                RemoteAudioState state,
+                RemoteAudioStateReason reason,
+                int elapsed,
+              ) {
+                debugPrint(
+                  "Expert Remote Audio state: uid $remoteUid, state $state, reason $reason",
+                );
+                if (state == RemoteAudioState.remoteAudioStateDecoding ||
+                    state == RemoteAudioState.remoteAudioStateStarting) {
+                  _engine?.setEnableSpeakerphone(true);
+                  _engine?.adjustPlaybackSignalVolume(100);
+                  _engine?.muteRemoteAudioStream(uid: remoteUid, mute: false);
+                  if (mounted && _remoteUid == null) {
+                    setState(() {
+                      _remoteUid = remoteUid;
+                      _agoraStatus = 'Voice Connected (Live)';
+                    });
+                  }
+                }
+              },
+          onRemoteVideoStateChanged:
+              (
+                RtcConnection connection,
+                int remoteUid,
+                RemoteVideoState state,
+                RemoteVideoStateReason reason,
+                int elapsed,
+              ) {
+                debugPrint(
+                  "Expert Remote Video state: uid $remoteUid, state $state, reason $reason",
+                );
+                if (state == RemoteVideoState.remoteVideoStateDecoding ||
+                    state == RemoteVideoState.remoteVideoStateStarting) {
+                  if (mounted && _remoteUid != remoteUid) {
+                    setState(() {
+                      _remoteUid = remoteUid;
+                    });
+                  }
+                }
+              },
+          onUserOffline:
+              (
+                RtcConnection connection,
+                int remoteUid,
+                UserOfflineReasonType reason,
+              ) {
+                debugPrint("remote user $remoteUid left channel");
                 setState(() {
-                  _remoteUid = remoteUid;
-                  _agoraStatus = 'Voice Connected (Live)';
+                  _remoteUid = null;
+                  _agoraStatus = 'Customer disconnected';
                 });
-              }
-            }
-          },
-          onRemoteVideoStateChanged: (RtcConnection connection, int remoteUid, RemoteVideoState state, RemoteVideoStateReason reason, int elapsed) {
-            debugPrint("Expert Remote Video state: uid $remoteUid, state $state, reason $reason");
-            if (state == RemoteVideoState.remoteVideoStateDecoding || state == RemoteVideoState.remoteVideoStateStarting) {
-              if (mounted && _remoteUid != remoteUid) {
-                setState(() {
-                  _remoteUid = remoteUid;
-                });
-              }
-            }
-          },
-          onUserOffline: (RtcConnection connection, int remoteUid, UserOfflineReasonType reason) {
-            debugPrint("remote user $remoteUid left channel");
-            setState(() {
-              _remoteUid = null;
-              _agoraStatus = 'Customer disconnected';
-            });
-            // Customer left
-            _endCall();
-          },
+                // Customer left
+                _endCall();
+              },
         ),
       );
 
-    await _engine!.setAudioProfile(
-      profile: AudioProfileType.audioProfileSpeechStandard,
-      scenario: AudioScenarioType.audioScenarioDefault,
-    );
-    await _engine!.enableAudio();
-    await _engine!.enableLocalAudio(true);
-    await _engine!.muteLocalAudioStream(false);
-    await _engine!.muteAllRemoteAudioStreams(false);
-    await _engine!.adjustRecordingSignalVolume(100);
-    await _engine!.adjustPlaybackSignalVolume(100);
-    await _engine!.setDefaultAudioRouteToSpeakerphone(true);
-    await _engine!.setClientRole(role: ClientRoleType.clientRoleBroadcaster);
-    
-    if (widget.callType == 'video') {
-      await _engine!.enableVideo();
-      await _engine!.enableLocalVideo(true);
-      await _engine!.startPreview();
-    } else {
-      await _engine!.disableVideo();
-    }
-
-    String token = widget.agoraToken ?? '';
-    if (token.isEmpty) {
-      final tokenData = await ApiService().getAgoraToken(widget.channelName, '0');
-      token = tokenData?['token'] ?? '';
-    }
-    if (token.isEmpty) {
-      token = AgoraTokenService.buildToken(channelName: widget.channelName, uid: 0);
-    }
-    debugPrint('Expert joining Agora channel: ${widget.channelName} with token length: ${token.length}');
-
-    try {
-      await _engine!.joinChannel(
-        token: token,
-        channelId: widget.channelName,
-        uid: 0,
-        options: ChannelMediaOptions(
-          clientRoleType: ClientRoleType.clientRoleBroadcaster,
-          publishMicrophoneTrack: true,
-          publishCameraTrack: widget.callType == 'video',
-          autoSubscribeAudio: true,
-          autoSubscribeVideo: widget.callType == 'video',
-          enableAudioRecordingOrPlayout: true,
-        ),
+      await _engine!.setAudioProfile(
+        profile: AudioProfileType.audioProfileSpeechStandard,
+        scenario: AudioScenarioType.audioScenarioDefault,
       );
-    } catch (e) {
-      debugPrint("Expert joinChannel exception: $e");
+      await _engine!.enableAudio();
+      await _engine!.enableLocalAudio(true);
+      await _engine!.muteLocalAudioStream(false);
+      await _engine!.muteAllRemoteAudioStreams(false);
+      await _engine!.adjustRecordingSignalVolume(100);
+      await _engine!.adjustPlaybackSignalVolume(100);
+      await _engine!.setDefaultAudioRouteToSpeakerphone(true);
+      await _engine!.setClientRole(role: ClientRoleType.clientRoleBroadcaster);
+
+      if (widget.callType == 'video') {
+        await _engine!.enableVideo();
+        await _engine!.enableLocalVideo(true);
+        await _engine!.startPreview();
+      } else {
+        await _engine!.disableVideo();
+      }
+
+      String token = widget.agoraToken ?? '';
+      if (token.isEmpty) {
+        final tokenData = await ApiService().getAgoraToken(
+          widget.channelName,
+          '0',
+        );
+        token = tokenData?['token'] ?? '';
+      }
+      if (token.isEmpty) {
+        token = AgoraTokenService.buildToken(
+          channelName: widget.channelName,
+          uid: 0,
+        );
+      }
+      debugPrint(
+        'Expert joining Agora channel: ${widget.channelName} with token length: ${token.length}',
+      );
+
+      try {
+        await _engine!.joinChannel(
+          token: token,
+          channelId: widget.channelName,
+          uid: 0,
+          options: ChannelMediaOptions(
+            clientRoleType: ClientRoleType.clientRoleBroadcaster,
+            publishMicrophoneTrack: true,
+            publishCameraTrack: widget.callType == 'video',
+            autoSubscribeAudio: true,
+            autoSubscribeVideo: widget.callType == 'video',
+            enableAudioRecordingOrPlayout: true,
+          ),
+        );
+      } catch (e) {
+        debugPrint("Expert joinChannel exception: $e");
+        if (mounted) {
+          setState(() {
+            _agoraStatus = 'Join Error: $e';
+          });
+        }
+      }
+
+      await _engine!.setEnableSpeakerphone(true);
+      await _engine!.adjustRecordingSignalVolume(100);
+      await _engine!.adjustPlaybackSignalVolume(100);
+    } catch (e, stack) {
+      debugPrint("Expert _initAgora general error: $e\n$stack");
       if (mounted) {
         setState(() {
-          _agoraStatus = 'Join Error: $e';
+          _agoraStatus = 'Init Error: $e';
         });
       }
     }
-
-    await _engine!.setEnableSpeakerphone(true);
-    await _engine!.adjustRecordingSignalVolume(100);
-    await _engine!.adjustPlaybackSignalVolume(100);
-  } catch (e, stack) {
-    debugPrint("Expert _initAgora general error: $e\n$stack");
-    if (mounted) {
-      setState(() {
-        _agoraStatus = 'Init Error: $e';
-      });
-    }
   }
-}
 
   Future<void> _fetchCommission() async {
     final settings = await ApiService().getSettings();
     if (settings != null && mounted) {
       setState(() {
-        _adminCommissionPercent = double.tryParse(settings['commissionPercentage']?.toString() ?? '') ?? 20.0;
+        _adminCommissionPercent =
+            double.tryParse(
+              settings['commissionPercentage']?.toString() ?? '',
+            ) ??
+            20.0;
       });
     }
   }
@@ -345,21 +400,51 @@ class _CallScreenState extends State<CallScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Privacy Settings', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Privacy Settings',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 20),
                   Wrap(
                     spacing: 10,
                     runSpacing: 10,
                     children: [
-                      _modeChip('normal', 'Normal', Icons.videocam, setSheetState),
-                      _modeChip('audio', 'Audio Only', Icons.mic_off, setSheetState),
-                      _modeChip('blur', 'Face Blur', Icons.blur_on, setSheetState),
-                      _modeChip('avatar', 'Avatar Mask', Icons.face, setSheetState),
+                      _modeChip(
+                        'normal',
+                        'Normal',
+                        Icons.videocam,
+                        setSheetState,
+                      ),
+                      _modeChip(
+                        'audio',
+                        'Audio Only',
+                        Icons.mic_off,
+                        setSheetState,
+                      ),
+                      _modeChip(
+                        'blur',
+                        'Face Blur',
+                        Icons.blur_on,
+                        setSheetState,
+                      ),
+                      _modeChip(
+                        'avatar',
+                        'Avatar Mask',
+                        Icons.face,
+                        setSheetState,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 20),
                   if (_privacyMode == 'blur') ...[
-                    const Text('Blur Strength', style: TextStyle(color: Colors.white70, fontSize: 14)),
+                    const Text(
+                      'Blur Strength',
+                      style: TextStyle(color: Colors.white70, fontSize: 14),
+                    ),
                     Slider(
                       value: _blurStrength,
                       min: 5,
@@ -380,7 +465,12 @@ class _CallScreenState extends State<CallScreen> {
     );
   }
 
-  Widget _modeChip(String mode, String label, IconData icon, Function setSheetState) {
+  Widget _modeChip(
+    String mode,
+    String label,
+    IconData icon,
+    Function setSheetState,
+  ) {
     final isActive = _privacyMode == mode;
     return GestureDetector(
       onTap: () {
@@ -398,7 +488,10 @@ class _CallScreenState extends State<CallScreen> {
           children: [
             Icon(icon, color: isActive ? Colors.black : Colors.white, size: 18),
             const SizedBox(width: 8),
-            Text(label, style: TextStyle(color: isActive ? Colors.black : Colors.white)),
+            Text(
+              label,
+              style: TextStyle(color: isActive ? Colors.black : Colors.white),
+            ),
           ],
         ),
       ),
@@ -467,25 +560,44 @@ class _CallScreenState extends State<CallScreen> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: const Color(0xFF181820),
-                          border: Border.all(color: const Color(0xFFFFC107).withValues(alpha: 0.5), width: 2),
+                          border: Border.all(
+                            color: const Color(
+                              0xFFFFC107,
+                            ).withValues(alpha: 0.5),
+                            width: 2,
+                          ),
                         ),
-                        child: const Icon(Icons.person_rounded, size: 55, color: Color(0xFFFFC107)),
+                        child: const Icon(
+                          Icons.person_rounded,
+                          size: 55,
+                          color: Color(0xFFFFC107),
+                        ),
                       ),
                       const SizedBox(height: 16),
                       Text(
                         widget.expertName,
-                        style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       const Text(
                         'Connecting video...',
-                        style: TextStyle(color: Color(0xFF8A8A93), fontSize: 14),
+                        style: TextStyle(
+                          color: Color(0xFF8A8A93),
+                          fontSize: 14,
+                        ),
                       ),
                       const SizedBox(height: 24),
                       const SizedBox(
                         width: 24,
                         height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFFC107)),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFFFFC107),
+                        ),
                       ),
                     ],
                   ),
@@ -504,7 +616,10 @@ class _CallScreenState extends State<CallScreen> {
                 decoration: BoxDecoration(
                   color: Colors.black,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFFFC107).withValues(alpha: 0.7), width: 1.5),
+                  border: Border.all(
+                    color: const Color(0xFFFFC107).withValues(alpha: 0.7),
+                    width: 1.5,
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.6),
@@ -528,20 +643,21 @@ class _CallScreenState extends State<CallScreen> {
                           avatarAsset: _avatarAsset,
                           onFramePushed: (image, bytes) {
                             _engine?.getMediaEngine().pushVideoFrame(
-                                  frame: ExternalVideoFrame(
-                                    type: VideoBufferType.videoBufferRawData,
-                                    format: VideoPixelFormat.videoPixelRgba,
-                                    buffer: bytes,
-                                    stride: image.width,
-                                    height: image.height,
-                                    cropLeft: 0,
-                                    cropTop: 0,
-                                    cropRight: 0,
-                                    cropBottom: 0,
-                                    rotation: 0,
-                                    timestamp: DateTime.now().millisecondsSinceEpoch,
-                                  ),
-                                );
+                              frame: ExternalVideoFrame(
+                                type: VideoBufferType.videoBufferRawData,
+                                format: VideoPixelFormat.videoPixelRgba,
+                                buffer: bytes,
+                                stride: image.width,
+                                height: image.height,
+                                cropLeft: 0,
+                                cropTop: 0,
+                                cropRight: 0,
+                                cropBottom: 0,
+                                rotation: 0,
+                                timestamp:
+                                    DateTime.now().millisecondsSinceEpoch,
+                              ),
+                            );
                           },
                         ),
                 ),
@@ -562,13 +678,20 @@ class _CallScreenState extends State<CallScreen> {
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white, size: 22),
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: Colors.white,
+                      size: 22,
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ),
                 // Timer pill
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.6),
                     borderRadius: BorderRadius.circular(20),
@@ -588,7 +711,11 @@ class _CallScreenState extends State<CallScreen> {
                       const SizedBox(width: 8),
                       Text(
                         _formatDuration(_secondsElapsed),
-                        style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ],
                   ),
@@ -598,15 +725,24 @@ class _CallScreenState extends State<CallScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.6),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFFFC107).withValues(alpha: 0.5)),
+                        border: Border.all(
+                          color: const Color(0xFFFFC107).withValues(alpha: 0.5),
+                        ),
                       ),
                       child: Text(
                         '₹${_accumulatedEarnings.toStringAsFixed(2)}',
-                        style: const TextStyle(color: Color(0xFFFFC107), fontSize: 14, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Color(0xFFFFC107),
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -616,18 +752,34 @@ class _CallScreenState extends State<CallScreen> {
                         onTap: _showReportModal,
                         borderRadius: BorderRadius.circular(20),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.red.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
+                            border: Border.all(
+                              color: Colors.redAccent.withValues(alpha: 0.5),
+                            ),
                           ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.shield_outlined, color: Colors.redAccent, size: 14),
+                              Icon(
+                                Icons.shield_outlined,
+                                color: Colors.redAccent,
+                                size: 14,
+                              ),
                               SizedBox(width: 4),
-                              Text('Report', style: TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold)),
+                              Text(
+                                'Report',
+                                style: TextStyle(
+                                  color: Colors.redAccent,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -645,7 +797,10 @@ class _CallScreenState extends State<CallScreen> {
               top: MediaQuery.of(context).padding.top + 70,
               left: 16,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.7),
                   borderRadius: BorderRadius.circular(20),
@@ -662,7 +817,11 @@ class _CallScreenState extends State<CallScreen> {
                     const SizedBox(width: 6),
                     Text(
                       _privacyMode == 'blur' ? 'Face Blurred' : 'Avatar Mask',
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ],
                 ),
@@ -693,14 +852,21 @@ class _CallScreenState extends State<CallScreen> {
                 children: [
                   // Switch camera
                   IconButton(
-                    icon: const Icon(Icons.flip_camera_ios, color: Colors.white, size: 24),
+                    icon: const Icon(
+                      Icons.flip_camera_ios,
+                      color: Colors.white,
+                      size: 24,
+                    ),
                     onPressed: () => _engine?.switchCamera(),
                     tooltip: 'Flip Camera',
                   ),
                   // Mute Mic
                   IconButton(
-                    icon: Icon(_isMuted ? Icons.mic_off : Icons.mic,
-                        color: _isMuted ? Colors.redAccent : Colors.white, size: 24),
+                    icon: Icon(
+                      _isMuted ? Icons.mic_off : Icons.mic,
+                      color: _isMuted ? Colors.redAccent : Colors.white,
+                      size: 24,
+                    ),
                     onPressed: () {
                       setState(() {
                         _isMuted = !_isMuted;
@@ -711,15 +877,25 @@ class _CallScreenState extends State<CallScreen> {
                   ),
                   // Privacy Shield
                   IconButton(
-                    icon: Icon(Icons.shield,
-                        color: _privacyMode != 'normal' ? const Color(0xFFFFC107) : Colors.white, size: 24),
+                    icon: Icon(
+                      Icons.shield,
+                      color: _privacyMode != 'normal'
+                          ? const Color(0xFFFFC107)
+                          : Colors.white,
+                      size: 24,
+                    ),
                     onPressed: _showPrivacyPanel,
                     tooltip: 'Privacy',
                   ),
                   // Speaker
                   IconButton(
-                    icon: Icon(_isSpeakerActive ? Icons.volume_up : Icons.volume_off,
-                        color: _isSpeakerActive ? const Color(0xFFFFC107) : Colors.white, size: 24),
+                    icon: Icon(
+                      _isSpeakerActive ? Icons.volume_up : Icons.volume_off,
+                      color: _isSpeakerActive
+                          ? const Color(0xFFFFC107)
+                          : Colors.white,
+                      size: 24,
+                    ),
                     onPressed: () {
                       setState(() {
                         _isSpeakerActive = !_isSpeakerActive;
@@ -738,7 +914,11 @@ class _CallScreenState extends State<CallScreen> {
                         color: Color(0xFFE53935),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.call_end, color: Colors.white, size: 26),
+                      child: const Icon(
+                        Icons.call_end,
+                        color: Colors.white,
+                        size: 26,
+                      ),
                     ),
                   ),
                 ],
@@ -764,19 +944,31 @@ class _CallScreenState extends State<CallScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white, size: 24),
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: Colors.white,
+                      size: 24,
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                   Column(
                     children: [
                       const Text(
                         'Live Call',
-                        style: TextStyle(color: Color(0xFF8A8A93), fontSize: 14, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          color: Color(0xFF8A8A93),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         _formatDuration(_secondsElapsed),
-                        style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ],
                   ),
@@ -785,7 +977,11 @@ class _CallScreenState extends State<CallScreen> {
                     children: [
                       Text(
                         '₹${_accumulatedEarnings.toStringAsFixed(2)}',
-                        style: const TextStyle(color: Color(0xFFFFC107), fontSize: 16, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Color(0xFFFFC107),
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Material(
@@ -794,18 +990,34 @@ class _CallScreenState extends State<CallScreen> {
                           onTap: _showReportModal,
                           borderRadius: BorderRadius.circular(16),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.red.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
+                              border: Border.all(
+                                color: Colors.redAccent.withValues(alpha: 0.5),
+                              ),
                             ),
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.shield_outlined, color: Colors.redAccent, size: 13),
+                                Icon(
+                                  Icons.shield_outlined,
+                                  color: Colors.redAccent,
+                                  size: 13,
+                                ),
                                 SizedBox(width: 3),
-                                Text('Report', style: TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold)),
+                                Text(
+                                  'Report',
+                                  style: TextStyle(
+                                    color: Colors.redAccent,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -829,18 +1041,27 @@ class _CallScreenState extends State<CallScreen> {
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFFFFC107).withValues(alpha: 0.35),
+                              color: const Color(
+                                0xFFFFC107,
+                              ).withValues(alpha: 0.35),
                               blurRadius: 40,
                               spreadRadius: 8,
                             ),
                           ],
-                          border: Border.all(color: const Color(0xFFFFC107), width: 3),
+                          border: Border.all(
+                            color: const Color(0xFFFFC107),
+                            width: 3,
+                          ),
                         ),
                       ),
                       const CircleAvatar(
                         radius: 78,
                         backgroundColor: Color(0xFF141418),
-                        child: Icon(Icons.person_rounded, size: 78, color: Color(0xFFFFC107)),
+                        child: Icon(
+                          Icons.person_rounded,
+                          size: 78,
+                          color: Color(0xFFFFC107),
+                        ),
                       ),
                     ],
                   ),
@@ -855,7 +1076,11 @@ class _CallScreenState extends State<CallScreen> {
                     children: [
                       Text(
                         widget.expertName,
-                        style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Container(
@@ -864,7 +1089,11 @@ class _CallScreenState extends State<CallScreen> {
                           color: Colors.white24,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.person, color: Colors.white, size: 14),
+                        child: const Icon(
+                          Icons.person,
+                          color: Colors.white,
+                          size: 14,
+                        ),
                       ),
                     ],
                   ),
@@ -875,20 +1104,29 @@ class _CallScreenState extends State<CallScreen> {
                   ),
                   const SizedBox(height: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
-                      color: _agoraStatus.contains('Live') || _agoraStatus.contains('Connected') 
+                      color:
+                          _agoraStatus.contains('Live') ||
+                              _agoraStatus.contains('Connected')
                           ? Colors.green.withValues(alpha: 0.2)
-                          : (_agoraStatus.contains('Error') || _agoraStatus.contains('Err') 
-                              ? Colors.red.withValues(alpha: 0.2) 
-                              : Colors.amber.withValues(alpha: 0.2)),
+                          : (_agoraStatus.contains('Error') ||
+                                    _agoraStatus.contains('Err')
+                                ? Colors.red.withValues(alpha: 0.2)
+                                : Colors.amber.withValues(alpha: 0.2)),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: _agoraStatus.contains('Live') || _agoraStatus.contains('Connected') 
+                        color:
+                            _agoraStatus.contains('Live') ||
+                                _agoraStatus.contains('Connected')
                             ? Colors.greenAccent
-                            : (_agoraStatus.contains('Error') || _agoraStatus.contains('Err') 
-                                ? Colors.redAccent 
-                                : Colors.amberAccent),
+                            : (_agoraStatus.contains('Error') ||
+                                      _agoraStatus.contains('Err')
+                                  ? Colors.redAccent
+                                  : Colors.amberAccent),
                         width: 0.8,
                       ),
                     ),
@@ -896,28 +1134,36 @@ class _CallScreenState extends State<CallScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          _agoraStatus.contains('Live') || _agoraStatus.contains('Connected') 
+                          _agoraStatus.contains('Live') ||
+                                  _agoraStatus.contains('Connected')
                               ? Icons.record_voice_over_rounded
-                              : (_agoraStatus.contains('Error') || _agoraStatus.contains('Err') 
-                                  ? Icons.error_outline 
-                                  : Icons.sync_rounded),
+                              : (_agoraStatus.contains('Error') ||
+                                        _agoraStatus.contains('Err')
+                                    ? Icons.error_outline
+                                    : Icons.sync_rounded),
                           size: 12,
-                          color: _agoraStatus.contains('Live') || _agoraStatus.contains('Connected') 
+                          color:
+                              _agoraStatus.contains('Live') ||
+                                  _agoraStatus.contains('Connected')
                               ? Colors.greenAccent
-                              : (_agoraStatus.contains('Error') || _agoraStatus.contains('Err') 
-                                  ? Colors.redAccent 
-                                  : Colors.amberAccent),
+                              : (_agoraStatus.contains('Error') ||
+                                        _agoraStatus.contains('Err')
+                                    ? Colors.redAccent
+                                    : Colors.amberAccent),
                         ),
                         const SizedBox(width: 5),
                         Text(
                           _agoraStatus,
                           style: TextStyle(
                             fontSize: 11,
-                            color: _agoraStatus.contains('Live') || _agoraStatus.contains('Connected') 
+                            color:
+                                _agoraStatus.contains('Live') ||
+                                    _agoraStatus.contains('Connected')
                                 ? Colors.greenAccent
-                                : (_agoraStatus.contains('Error') || _agoraStatus.contains('Err') 
-                                    ? Colors.redAccent 
-                                    : Colors.amberAccent),
+                                : (_agoraStatus.contains('Error') ||
+                                          _agoraStatus.contains('Err')
+                                      ? Colors.redAccent
+                                      : Colors.amberAccent),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -931,11 +1177,19 @@ class _CallScreenState extends State<CallScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: _buildCallStatusPill('Rate', '₹ ${widget.pricePerMinute.toInt()} /min', Colors.white),
+                    child: _buildCallStatusPill(
+                      'Rate',
+                      '₹ ${widget.pricePerMinute.toInt()} /min',
+                      Colors.white,
+                    ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
-                    child: _buildCallStatusPill('Earning', '₹ ${_accumulatedEarnings.toStringAsFixed(2)}', const Color(0xFFFFC107)),
+                    child: _buildCallStatusPill(
+                      'Earning',
+                      '₹ ${_accumulatedEarnings.toStringAsFixed(2)}',
+                      const Color(0xFFFFC107),
+                    ),
                   ),
                 ],
               ),
@@ -997,7 +1251,11 @@ class _CallScreenState extends State<CallScreen> {
                         ),
                       ],
                     ),
-                    child: const Icon(Icons.call_end, color: Colors.white, size: 36),
+                    child: const Icon(
+                      Icons.call_end,
+                      color: Colors.white,
+                      size: 36,
+                    ),
                   ),
                 ),
               ),
@@ -1042,7 +1300,10 @@ class _CallScreenState extends State<CallScreen> {
                 Expanded(
                   child: Text(
                     'Caller reported. Session disconnected safely.',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -1050,9 +1311,9 @@ class _CallScreenState extends State<CallScreen> {
           ),
         );
       } else if (reason != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Call ended: $reason')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Call ended: $reason')));
       }
       Navigator.pop(context);
     }
@@ -1092,7 +1353,11 @@ class _CallScreenState extends State<CallScreen> {
                             color: Colors.red.withValues(alpha: 0.15),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.shield_outlined, color: Colors.redAccent, size: 24),
+                          child: const Icon(
+                            Icons.shield_outlined,
+                            color: Colors.redAccent,
+                            size: 24,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         const Expanded(
@@ -1101,12 +1366,19 @@ class _CallScreenState extends State<CallScreen> {
                             children: [
                               Text(
                                 'Report & Disconnect Caller',
-                                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                               SizedBox(height: 2),
                               Text(
                                 'Zero Tolerance for Host Abuse • Disconnects call immediately',
-                                style: TextStyle(color: Colors.white54, fontSize: 12),
+                                style: TextStyle(
+                                  color: Colors.white54,
+                                  fontSize: 12,
+                                ),
                               ),
                             ],
                           ),
@@ -1116,7 +1388,11 @@ class _CallScreenState extends State<CallScreen> {
                     const SizedBox(height: 16),
                     const Text(
                       'Select violation reason:',
-                      style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     ...reasons.map((r) {
@@ -1126,19 +1402,30 @@ class _CallScreenState extends State<CallScreen> {
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
                           margin: const EdgeInsets.symmetric(vertical: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
-                            color: isSelected ? Colors.red.withValues(alpha: 0.15) : const Color(0xFF1E1E26),
+                            color: isSelected
+                                ? Colors.red.withValues(alpha: 0.15)
+                                : const Color(0xFF1E1E26),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: isSelected ? Colors.redAccent : Colors.white10,
+                              color: isSelected
+                                  ? Colors.redAccent
+                                  : Colors.white10,
                             ),
                           ),
                           child: Row(
                             children: [
                               Icon(
-                                isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-                                color: isSelected ? Colors.redAccent : Colors.white38,
+                                isSelected
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_off,
+                                color: isSelected
+                                    ? Colors.redAccent
+                                    : Colors.white38,
                                 size: 18,
                               ),
                               const SizedBox(width: 10),
@@ -1146,9 +1433,13 @@ class _CallScreenState extends State<CallScreen> {
                                 child: Text(
                                   r,
                                   style: TextStyle(
-                                    color: isSelected ? Colors.white : Colors.white70,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : Colors.white70,
                                     fontSize: 13,
-                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
                                   ),
                                 ),
                               ),
@@ -1162,14 +1453,24 @@ class _CallScreenState extends State<CallScreen> {
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton.icon(
-                        icon: const Icon(Icons.call_end, color: Colors.white, size: 20),
+                        icon: const Icon(
+                          Icons.call_end,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                         label: const Text(
                           'Report & Disconnect Now',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFE53935),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                           elevation: 0,
                         ),
                         onPressed: () async {
@@ -1194,7 +1495,8 @@ class _CallScreenState extends State<CallScreen> {
       ApiService().reportCall(
         callId: widget.callId ?? widget.channelName,
         reason: reason,
-        details: 'Caller reported by creator ${widget.expertName} (${widget.expertId})',
+        details:
+            'Caller reported by creator ${widget.expertName} (${widget.expertId})',
         targetType: 'CUSTOMER',
       );
     } catch (e) {
@@ -1223,7 +1525,11 @@ class _CallScreenState extends State<CallScreen> {
           const SizedBox(height: 4),
           Text(
             val,
-            style: TextStyle(color: textCol, fontSize: 16, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: textCol,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ],
       ),
@@ -1244,10 +1550,14 @@ class _CallScreenState extends State<CallScreen> {
             width: 60,
             height: 60,
             decoration: BoxDecoration(
-              color: isActive ? const Color(0xFFFFC107).withValues(alpha: 0.15) : const Color(0xFF141418),
+              color: isActive
+                  ? const Color(0xFFFFC107).withValues(alpha: 0.15)
+                  : const Color(0xFF141418),
               shape: BoxShape.circle,
               border: Border.all(
-                color: isActive ? const Color(0xFFFFC107) : const Color(0xFF24242A),
+                color: isActive
+                    ? const Color(0xFFFFC107)
+                    : const Color(0xFF24242A),
               ),
             ),
             child: Icon(
@@ -1260,7 +1570,9 @@ class _CallScreenState extends State<CallScreen> {
           Text(
             label,
             style: TextStyle(
-              color: isActive ? const Color(0xFFFFC107) : const Color(0xFF8A8A93),
+              color: isActive
+                  ? const Color(0xFFFFC107)
+                  : const Color(0xFF8A8A93),
               fontSize: 12,
               fontWeight: FontWeight.bold,
             ),

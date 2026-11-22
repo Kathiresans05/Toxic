@@ -373,7 +373,16 @@ class _SearchExpertsScreenState extends State<SearchExpertsScreen> {
       final user = e['user'] is Map ? e['user'] : {};
       final name = (user['fullName'] ?? user['name'] ?? e['name'] ?? '').toString().toLowerCase();
       final bio = (e['headline'] ?? e['bio'])?.toString().toLowerCase() ?? '';
-      final cats = (e['categories'] as List<dynamic>?)?.map((c) => c.toString()).toList() ?? [];
+      List<String> cats = [];
+      if (e['categories'] is List) {
+        cats = (e['categories'] as List).map((c) => c.toString()).toList();
+      } else if (e['categories'] is String && (e['categories'] as String).trim().isNotEmpty) {
+        cats = (e['categories'] as String).split(',').map((c) => c.trim()).toList();
+      } else if (e['category'] is Map && e['category']['name'] != null) {
+        cats = [e['category']['name'].toString()];
+      } else if (e['category'] is String && (e['category'] as String).trim().isNotEmpty) {
+        cats = [e['category'] as String];
+      }
       List<String> langs = [];
       if (e['languages'] is List) {
         langs = (e['languages'] as List).map((l) => l.toString().trim()).where((l) => l.isNotEmpty).toList();
@@ -426,8 +435,19 @@ class _SearchExpertsScreenState extends State<SearchExpertsScreen> {
       });
     } else {
       filtered.sort((a, b) {
-        final langsA = (a['languages'] as List<dynamic>?)?.map((l) => l.toString().toLowerCase()).toList() ?? [];
-        final langsB = (b['languages'] as List<dynamic>?)?.map((l) => l.toString().toLowerCase()).toList() ?? [];
+        List<String> langsA = [];
+        if (a['languages'] is List) {
+          langsA = (a['languages'] as List).map((l) => l.toString().toLowerCase().trim()).where((l) => l.isNotEmpty).toList();
+        } else if (a['languages'] is String && (a['languages'] as String).trim().isNotEmpty) {
+          langsA = (a['languages'] as String).split(',').map((l) => l.toLowerCase().trim()).where((l) => l.isNotEmpty).toList();
+        }
+
+        List<String> langsB = [];
+        if (b['languages'] is List) {
+          langsB = (b['languages'] as List).map((l) => l.toString().toLowerCase().trim()).where((l) => l.isNotEmpty).toList();
+        } else if (b['languages'] is String && (b['languages'] as String).trim().isNotEmpty) {
+          langsB = (b['languages'] as String).split(',').map((l) => l.toLowerCase().trim()).where((l) => l.isNotEmpty).toList();
+        }
 
         final hasLangMatchA = langsA.any((l) => userLangs.contains(l));
         final hasLangMatchB = langsB.any((l) => userLangs.contains(l));
@@ -1660,7 +1680,13 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
     final String experience = expYears > 0 ? '$expYears+ Years' : 'Verified';
     final String headline = (expert?['headline'] ?? 'Creator & Consultant').toString();
     final String bio = (expert?['bio'] ?? '').toString().trim();
-    final List<dynamic> languagesList = expert?['languages'] as List<dynamic>? ?? ['Tamil', 'English'];
+    List<dynamic> languagesList = ['Tamil', 'English'];
+    final rawLangs = expert?['languages'];
+    if (rawLangs is List && rawLangs.isNotEmpty) {
+      languagesList = rawLangs;
+    } else if (rawLangs is String && rawLangs.trim().isNotEmpty) {
+      languagesList = rawLangs.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    }
     final bool isOnline = expert?['available'] == true || expert?['isOnline'] == true;
     final bool isVerified = user['verified'] == true || expert?['verified'] == true || expert?['isApproved'] == true;
     final String tier = (expert?['tier'] ?? 'STANDARD').toString();

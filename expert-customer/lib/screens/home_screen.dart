@@ -88,16 +88,19 @@ class _HomeScreenState extends State<HomeScreen> {
         return isOnlineA ? -1 : 1;
       }
 
-      final langsA =
-          (a['languages'] as List<dynamic>?)
-              ?.map((l) => l.toString().toLowerCase())
-              .toList() ??
-          [];
-      final langsB =
-          (b['languages'] as List<dynamic>?)
-              ?.map((l) => l.toString().toLowerCase())
-              .toList() ??
-          [];
+      List<String> langsA = [];
+      if (a['languages'] is List) {
+        langsA = (a['languages'] as List).map((l) => l.toString().toLowerCase().trim()).where((l) => l.isNotEmpty).toList();
+      } else if (a['languages'] is String && (a['languages'] as String).trim().isNotEmpty) {
+        langsA = (a['languages'] as String).split(',').map((l) => l.toLowerCase().trim()).where((l) => l.isNotEmpty).toList();
+      }
+
+      List<String> langsB = [];
+      if (b['languages'] is List) {
+        langsB = (b['languages'] as List).map((l) => l.toString().toLowerCase().trim()).where((l) => l.isNotEmpty).toList();
+      } else if (b['languages'] is String && (b['languages'] as String).trim().isNotEmpty) {
+        langsB = (b['languages'] as String).split(',').map((l) => l.toLowerCase().trim()).where((l) => l.isNotEmpty).toList();
+      }
 
       final hasMatchA = langsA.any((l) => userLangs.contains(l));
       final hasMatchB = langsB.any((l) => userLangs.contains(l));
