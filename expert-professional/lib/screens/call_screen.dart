@@ -59,6 +59,13 @@ class _CallScreenState extends State<CallScreen> {
 
   double _adminCommissionPercent = 20.0;
 
+  void _updateEarnings() {
+    final billedMinutes = (_secondsElapsed <= 0) ? 1 : ((_secondsElapsed - 1) ~/ 60 + 1);
+    final expertRatePerMin =
+        widget.pricePerMinute * (1 - (_adminCommissionPercent / 100));
+    _accumulatedEarnings = billedMinutes * expertRatePerMin;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -66,16 +73,14 @@ class _CallScreenState extends State<CallScreen> {
     ForegroundService().dismissCallNotification();
     RingtoneService().stopRingtone();
     _fetchCommission();
+    _updateEarnings();
     _initAgora();
     _listenToCallStatus();
     _callTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (mounted) {
         setState(() {
           _secondsElapsed++;
-          // Expert earning per minute after Admin commission
-          final expertRatePerMin =
-              widget.pricePerMinute * (1 - (_adminCommissionPercent / 100));
-          _accumulatedEarnings += expertRatePerMin / 60;
+          _updateEarnings();
         });
       }
     });
@@ -114,9 +119,18 @@ class _CallScreenState extends State<CallScreen> {
         RtcEngineEventHandler(
           onError: (ErrorCodeType err, String msg) async {
             debugPrint("Expert Agora RTC Error code: $err, message: $msg");
-            if (mounted) {
+            if (err == ErrorCodeType.errJoinChannelRejected) {
+              debugPrint("Expert join channel rejected (-17): already connected.");
+              if (mounted) {
+                setState(() {
+                  _agoraStatus = 'Voice Connected (Live)';
+                });
+              }
+              return;
+            }
+            if (mounted && _remoteUid == null) {
               setState(() {
-                _agoraStatus = 'Error $err';
+                _agoraStatus = 'Connecting...';
               });
             }
             if (err == ErrorCodeType.errInvalidToken ||
@@ -319,10 +333,25 @@ class _CallScreenState extends State<CallScreen> {
         );
       } catch (e) {
         debugPrint("Expert joinChannel exception: $e");
-        if (mounted) {
-          setState(() {
-            _agoraStatus = 'Join Error: $e';
-          });
+        if (e.toString().contains('-17') || e.toString().toLowerCase().contains('rejected')) {
+          debugPrint("Expert already joined in channel (error -17).");
+          if (mounted) {
+            setState(() {
+              _agoraStatus = 'Voice Connected (Live)';
+            });
+          }
+        } else if (_remoteUid != null) {
+          if (mounted) {
+            setState(() {
+              _agoraStatus = 'Voice Connected (Live)';
+            });
+          }
+        } else {
+          if (mounted) {
+            setState(() {
+              _agoraStatus = 'Connecting...';
+            });
+          }
         }
       }
 
@@ -348,6 +377,7 @@ class _CallScreenState extends State<CallScreen> {
               settings['commissionPercentage']?.toString() ?? '',
             ) ??
             20.0;
+        _updateEarnings();
       });
     }
   }
@@ -720,34 +750,9 @@ class _CallScreenState extends State<CallScreen> {
                     ],
                   ),
                 ),
-                // Earnings pill & Report Button
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: const Color(0xFFFFC107).withValues(alpha: 0.5),
-                        ),
-                      ),
-                      child: Text(
-                        '₹${_accumulatedEarnings.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          color: Color(0xFFFFC107),
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Material(
-                      color: Colors.transparent,
+                // Report Button
+                Material(
+                  color: Colors.transparent,
                       child: InkWell(
                         onTap: _showReportModal,
                         borderRadius: BorderRadius.circular(20),
@@ -785,8 +790,6 @@ class _CallScreenState extends State<CallScreen> {
                         ),
                       ),
                     ),
-                  ],
-                ),
               ],
             ),
           ),
@@ -972,37 +975,25 @@ class _CallScreenState extends State<CallScreen> {
                       ),
                     ],
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '₹${_accumulatedEarnings.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          color: Color(0xFFFFC107),
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: _showReportModal,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: _showReportModal,
+                        decoration: BoxDecoration(
+                          color: Colors.red.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.red.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: Colors.redAccent.withValues(alpha: 0.5),
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
+                          border: Border.all(
+                            color: Colors.redAccent.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
                                   Icons.shield_outlined,
@@ -1023,8 +1014,6 @@ class _CallScreenState extends State<CallScreen> {
                           ),
                         ),
                       ),
-                    ],
-                  ),
                 ],
               ),
 

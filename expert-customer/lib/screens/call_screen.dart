@@ -526,7 +526,8 @@ class _CallScreenState extends State<CallScreen> {
     _isCallActive = false;
 
     final finalCallId = _currentCallId ?? 'call_${DateTime.now().millisecondsSinceEpoch}';
-    final amountCharged = (_secondsElapsed / 60) * widget.pricePerMinute;
+    final billedMinutes = (_secondsElapsed <= 0) ? 1 : ((_secondsElapsed - 1) ~/ 60 + 1);
+    final amountCharged = billedMinutes * widget.pricePerMinute;
 
     // Immediately record completed call locally so history is never lost
     CallHistoryService().saveCall({
