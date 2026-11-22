@@ -308,23 +308,24 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
     final String photoUrl = user['profilePhotoUrl'] ?? '';
     final String firstLetter = name.isNotEmpty ? name[0].toUpperCase() : 'E';
 
-    final String todayEarnings =
+    final double walletBalance =
+        double.tryParse(user['walletBalance']?.toString() ?? '') ?? 0.0;
+    final String todayEarnings = _stats?['todayEarnings']?.toString() ??
         user['todayEarnings']?.toString() ??
-        _stats?['todayEarnings'] ??
-        '₹ 0.00';
-    final String totalCalls =
+        '₹ ${walletBalance.toStringAsFixed(2)}';
+    final String totalCalls = _stats?['totalCalls']?.toString() ??
+        user['totalConsultations']?.toString() ??
         user['totalCalls']?.toString() ??
-        _stats?['totalCalls']?.toString() ??
         '0';
-    final String duration =
+    final String duration = _stats?['duration']?.toString() ??
         user['duration']?.toString() ??
-        _stats?['duration']?.toString() ??
         '00:00:00';
-    final String rating =
-        user['rating']?.toString() ?? _stats?['rating']?.toString() ?? '5.0';
-    final String missedCalls =
+    final String rating = _stats?['rating']?.toString() ??
+        user['ratingAverage']?.toString() ??
+        user['rating']?.toString() ??
+        '5.0';
+    final String missedCalls = _stats?['missedCalls']?.toString() ??
         user['missedCalls']?.toString() ??
-        _stats?['missedCalls']?.toString() ??
         '0';
 
     return SingleChildScrollView(
