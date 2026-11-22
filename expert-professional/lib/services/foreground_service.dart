@@ -10,6 +10,8 @@ class ForegroundService {
   static const MethodChannel _channel =
       MethodChannel('com.connectax.expert_professional/foreground_service');
 
+  static bool isIncomingCallShowing = false;
+
   static final ForegroundService _instance = ForegroundService._internal();
   factory ForegroundService() => _instance;
 
@@ -102,6 +104,12 @@ class ForegroundService {
   }
 
   void _openIncomingCallScreen(Map<String, dynamic> data) {
+    if (isIncomingCallShowing) {
+      debugPrint('ForegroundService: IncomingCallScreen is already showing, ignoring duplicate notification/intent launch.');
+      return;
+    }
+    isIncomingCallShowing = true;
+
     final callerName = data['callerName']?.toString() ?? 'Customer';
     final callId = data['callId']?.toString() ?? '';
     final channelName = data['channelName']?.toString() ?? 'room_$callId';

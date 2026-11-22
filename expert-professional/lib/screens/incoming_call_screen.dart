@@ -39,6 +39,7 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
   @override
   void initState() {
     super.initState();
+    ForegroundService.isIncomingCallShowing = true;
     // Dismiss any in-app banner immediately so it never overlaps the full call screen
     CallNotificationService().hideBanner();
     RingtoneService().startRingtone();
@@ -75,6 +76,7 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
 
   @override
   void dispose() {
+    ForegroundService.isIncomingCallShowing = false;
     _waveTimer.cancel();
     CallNotificationService().hideBanner();
     ForegroundService().dismissCallNotification();
@@ -97,7 +99,13 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
                 children: [
                   IconButton(
                     icon: const Icon(Icons.arrow_back, color: Colors.white, size: 24),
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () {
+                      ForegroundService.isIncomingCallShowing = false;
+                      CallNotificationService().hideBanner();
+                      ForegroundService().dismissCallNotification();
+                      RingtoneService().stopRingtone();
+                      Navigator.pop(context);
+                    },
                   ),
                   const Spacer(),
                   const Text(

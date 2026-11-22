@@ -51,7 +51,6 @@ class _CallScreenState extends State<CallScreen> {
   int? _remoteUid;
   int? _dataStreamId;
   String _agoraStatus = 'Connecting...';
-  bool _fallbackTried = false;
   VideoViewController? _localVideoController;
   VideoViewController? _remoteVideoController;
 
@@ -741,7 +740,7 @@ class _CallScreenState extends State<CallScreen> {
                       color: Colors.white,
                       size: 22,
                     ),
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () => _endCall(),
                   ),
                 ),
                 // Timer pill
@@ -980,7 +979,7 @@ class _CallScreenState extends State<CallScreen> {
                       color: Colors.white,
                       size: 24,
                     ),
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: () => _endCall(),
                   ),
                   Column(
                     children: [
@@ -1332,7 +1331,8 @@ class _CallScreenState extends State<CallScreen> {
           context,
         ).showSnackBar(SnackBar(content: Text('Call ended: $reason')));
       }
-      Navigator.pop(context);
+      ForegroundService.isIncomingCallShowing = false;
+      Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
 

@@ -97,6 +97,12 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
   void _setupIncomingCallListener() {
     SocketService().onIncomingCall = (data) {
       if (!mounted) return;
+      if (ForegroundService.isIncomingCallShowing) {
+        debugPrint('IncomingCallScreen is already showing, ignoring duplicate socket event');
+        return;
+      }
+      ForegroundService.isIncomingCallShowing = true;
+
       final callId = data['callId']?.toString() ?? '';
       final callerName = data['callerName']?.toString() ?? 'Customer';
       final channelName = data['channelName']?.toString() ?? 'room_$callId';
