@@ -52,12 +52,26 @@ class _CallScreenState extends State<CallScreen> {
   int? _dataStreamId;
   String _agoraStatus = 'Connecting...';
   bool _fallbackTried = false;
+  VideoViewController? _localVideoController;
+  VideoViewController? _remoteVideoController;
 
   String _privacyMode = 'normal';
   double _blurStrength = 15.0;
   final String _avatarAsset = 'assets/images/mask.png';
 
   double _adminCommissionPercent = 20.0;
+
+  void _setupRemoteVideoController(int remoteUid) {
+    if (_engine == null) return;
+    if (_remoteVideoController == null || _remoteVideoController?.canvas.uid != remoteUid) {
+      _remoteVideoController?.dispose();
+      _remoteVideoController = VideoViewController.remote(
+        rtcEngine: _engine!,
+        canvas: VideoCanvas(uid: remoteUid, renderMode: RenderModeType.renderModeHidden),
+        connection: RtcConnection(channelId: widget.channelName),
+      );
+    }
+  }
 
   void _updateEarnings() {
     final billedMinutes = (_secondsElapsed <= 0) ? 1 : ((_secondsElapsed - 1) ~/ 60 + 1);
@@ -213,6 +227,7 @@ class _CallScreenState extends State<CallScreen> {
             if (mounted) {
               setState(() {
                 _remoteUid = remoteUid;
+                _setupRemoteVideoController(remoteUid);
                 _agoraStatus = 'Voice Connected (Live)';
               });
             }
@@ -233,9 +248,10 @@ class _CallScreenState extends State<CallScreen> {
                   _engine?.setEnableSpeakerphone(true);
                   _engine?.adjustPlaybackSignalVolume(100);
                   _engine?.muteRemoteAudioStream(uid: remoteUid, mute: false);
-                  if (mounted && _remoteUid == null) {
+                  if (mounted && (_remoteUid == null || _remoteVideoController == null)) {
                     setState(() {
                       _remoteUid = remoteUid;
+                      _setupRemoteVideoController(remoteUid);
                       _agoraStatus = 'Voice Connected (Live)';
                     });
                   }
@@ -254,9 +270,10 @@ class _CallScreenState extends State<CallScreen> {
                 );
                 if (state == RemoteVideoState.remoteVideoStateDecoding ||
                     state == RemoteVideoState.remoteVideoStateStarting) {
-                  if (mounted && _remoteUid != remoteUid) {
+                  if (mounted && (_remoteUid != remoteUid || _remoteVideoController == null)) {
                     setState(() {
                       _remoteUid = remoteUid;
+                      _setupRemoteVideoController(remoteUid);
                     });
                   }
                 }
@@ -268,6 +285,8 @@ class _CallScreenState extends State<CallScreen> {
                 UserOfflineReasonType reason,
               ) {
                 debugPrint("remote user $remoteUid left channel");
+                _remoteVideoController?.dispose();
+                _remoteVideoController = null;
                 setState(() {
                   _remoteUid = null;
                   _agoraStatus = 'Customer disconnected';
@@ -294,7 +313,19 @@ class _CallScreenState extends State<CallScreen> {
       if (widget.callType == 'video') {
         await _engine!.enableVideo();
         await _engine!.enableLocalVideo(true);
+        await _engine!.setVideoEncoderConfiguration(
+          const VideoEncoderConfiguration(
+            dimensions: VideoDimensions(width: 640, height: 480),
+            frameRate: 24,
+            bitrate: 800,
+            orientationMode: OrientationMode.orientationModeAdaptive,
+          ),
+        );
         await _engine!.startPreview();
+        _localVideoController = VideoViewController(
+          rtcEngine: _engine!,
+          canvas: const VideoCanvas(uid: 0),
+        );
       } else {
         await _engine!.disableVideo();
       }
@@ -533,6 +564,8 @@ class _CallScreenState extends State<CallScreen> {
     CallNotificationService().hideBanner();
     RingtoneService().stopRingtone();
     _callTimer?.cancel();
+    _remoteVideoController?.dispose();
+    _localVideoController?.dispose();
     _engine?.leaveChannel();
     _engine?.release();
     super.dispose();
@@ -566,14 +599,10 @@ class _CallScreenState extends State<CallScreen> {
       body: Stack(
         children: [
           // Full-screen Remote Video or Waiting View
-          if (_remoteUid != null && _engine != null)
+          if (_remoteUid != null && _remoteVideoController != null)
             Positioned.fill(
               child: AgoraVideoView(
-                controller: VideoViewController.remote(
-                  rtcEngine: _engine!,
-                  canvas: VideoCanvas(uid: _remoteUid!),
-                  connection: RtcConnection(channelId: widget.channelName),
-                ),
+                controller: _remoteVideoController!,
               ),
             )
           else
@@ -661,12 +690,11 @@ class _CallScreenState extends State<CallScreen> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(14),
                   child: _privacyMode == 'normal'
-                      ? AgoraVideoView(
-                          controller: VideoViewController(
-                            rtcEngine: _engine!,
-                            canvas: const VideoCanvas(uid: 0),
-                          ),
-                        )
+                      ? (_localVideoController != null
+                          ? AgoraVideoView(
+                              controller: _localVideoController!,
+                            )
+                          : const SizedBox.shrink())
                       : PrivacyVideoOverlay(
                           privacyMode: _privacyMode,
                           blurStrength: _blurStrength,
