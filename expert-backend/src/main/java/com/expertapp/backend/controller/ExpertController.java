@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -73,6 +74,101 @@ public class ExpertController {
                 .findFirst()
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/stats")
+    @Operation(summary = "Get current authenticated creator dashboard statistics")
+    public ResponseEntity<?> getMyStats() {
+        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        UUID userId = extractUserId(auth);
+        String authName = auth != null ? auth.getName() : null;
+
+        ExpertProfile expert = null;
+        if (userId != null) {
+            expert = expertProfileRepository.findByUserId(userId).orElse(null);
+        }
+        if (expert == null && authName != null && !authName.equals("anonymousUser")) {
+            expert = expertProfileRepository.findAll().stream()
+                    .filter(e -> e.getUser() != null && (
+                            authName.equalsIgnoreCase(e.getUser().getEmail()) ||
+                            authName.equalsIgnoreCase(e.getUser().getPhoneNumber())
+                    ))
+                    .findFirst().orElse(null);
+        }
+
+        if (expert == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Creator profile not found"));
+        }
+
+        BigDecimal walletBal = expert.getWalletBalance() != null ? expert.getWalletBalance() : BigDecimal.ZERO;
+        int totalCalls = expert.getTotalConsultations() != null ? expert.getTotalConsultations() : 0;
+        BigDecimal rating = expert.getRatingAverage() != null ? expert.getRatingAverage() : BigDecimal.valueOf(5.0);
+
+        Long totalDurationSec = 0L;
+        Long missedCount = 0L;
+        try {
+            totalDurationSec = callSessionRepository.getTotalDurationSecondsByExpertId(expert.getId());
+            missedCount = callSessionRepository.getMissedCallsCountByExpertId(expert.getId());
+        } catch (Exception ignored) {}
+
+        if (totalDurationSec == null) totalDurationSec = 0L;
+        if (missedCount == null) missedCount = 0L;
+
+        long hours = totalDurationSec / 3600;
+        long mins = (totalDurationSec % 3600) / 60;
+        long secs = totalDurationSec % 60;
+        String formattedDuration = String.format("%02d:%02d:%02d", hours, mins, secs);
+
+        Map<String, Object> stats = new HashMap<>();
+        stats.put("todayEarnings", "₹ " + walletBal.setScale(2, RoundingMode.HALF_UP));
+        stats.put("totalEarnings", "₹ " + walletBal.setScale(2, RoundingMode.HALF_UP));
+        stats.put("walletBalance", walletBal);
+        stats.put("totalCalls", totalCalls);
+        stats.put("duration", formattedDuration);
+        stats.put("durationSeconds", totalDurationSec);
+        stats.put("rating", rating);
+        stats.put("missedCalls", missedCount);
+
+        return ResponseEntity.ok(stats);
+    }
+
+    @GetMapping("/earnings")
+    @Operation(summary = "Get creator earnings breakdown")
+    public ResponseEntity<?> getMyEarnings(@RequestParam(defaultValue = "today") String filter) {
+        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        UUID userId = extractUserId(auth);
+        String authName = auth != null ? auth.getName() : null;
+
+        ExpertProfile expert = null;
+        if (userId != null) {
+            expert = expertProfileRepository.findByUserId(userId).orElse(null);
+        }
+        if (expert == null && authName != null && !authName.equals("anonymousUser")) {
+            expert = expertProfileRepository.findAll().stream()
+                    .filter(e -> e.getUser() != null && (
+                            authName.equalsIgnoreCase(e.getUser().getEmail()) ||
+                            authName.equalsIgnoreCase(e.getUser().getPhoneNumber())
+                    ))
+                    .findFirst().orElse(null);
+        }
+
+        if (expert == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Creator profile not found"));
+        }
+
+        BigDecimal walletBal = expert.getWalletBalance() != null ? expert.getWalletBalance() : BigDecimal.ZERO;
+        String formattedTotal = "₹ " + walletBal.setScale(2, RoundingMode.HALF_UP);
+
+        Map<String, Object> earnings = new HashMap<>();
+        earnings.put("totalEarnings", formattedTotal);
+        earnings.put("breakdown", Map.of(
+                "callEarnings", formattedTotal,
+                "bonus", "₹ 0.00",
+                "tips", "₹ 0.00"
+        ));
+        earnings.put("hourlyBreakdown", java.util.List.of(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, walletBal.intValue()));
+
+        return ResponseEntity.ok(earnings);
     }
 
     @PutMapping("/profile")

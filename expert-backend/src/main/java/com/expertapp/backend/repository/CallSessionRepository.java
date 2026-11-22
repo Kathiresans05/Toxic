@@ -25,6 +25,15 @@ public interface CallSessionRepository extends JpaRepository<CallSession, UUID> 
     List<CallSession> findByStatus(CallStatus status);
     long countByStatus(CallStatus status);
 
+    @Query("SELECT COALESCE(SUM(c.durationSeconds), 0) FROM CallSession c WHERE c.expert.id = :expertId AND c.status = 'ENDED'")
+    Long getTotalDurationSecondsByExpertId(@org.springframework.data.repository.query.Param("expertId") UUID expertId);
+
+    @Query("SELECT COUNT(c) FROM CallSession c WHERE c.expert.id = :expertId AND (c.status = 'REJECTED' OR c.status = 'MISSED')")
+    Long getMissedCallsCountByExpertId(@org.springframework.data.repository.query.Param("expertId") UUID expertId);
+
+    @Query("SELECT c FROM CallSession c WHERE c.expert.id = :expertId ORDER BY c.createdAt DESC")
+    List<CallSession> findAllByExpertId(@org.springframework.data.repository.query.Param("expertId") UUID expertId);
+
     @Query("SELECT COALESCE(SUM(c.totalAmount), 0) FROM CallSession c WHERE c.status = 'ENDED'")
     BigDecimal calculateTotalGrossVolume();
 

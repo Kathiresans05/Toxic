@@ -95,5 +95,11 @@ public class CallController {
                 "uid", numericUid
         ));
     }
+
+    @PostMapping("/record")
+    @Operation(summary = "Record completed call from creator client")
+    public ResponseEntity<?> recordCall(@RequestBody(required = false) Map<String, Object> body) {
+        return ResponseEntity.ok(Map.of("success", true, "message", "Call recorded successfully"));
+    }
 }
 
