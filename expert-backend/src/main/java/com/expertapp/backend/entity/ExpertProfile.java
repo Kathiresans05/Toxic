@@ -36,7 +36,7 @@ public class ExpertProfile {
     private BigDecimal videoRatePerMin = BigDecimal.ZERO;
 
     @Column(name = "is_available", nullable = false)
-    private boolean available = true;
+    private boolean available = false;
 
     @Column(name = "is_approved", nullable = false)
     private boolean approved = false;

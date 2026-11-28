@@ -62,7 +62,7 @@ public class AuthService {
             profile.setVideoRatePerMin(BigDecimal.valueOf(20.00));
             profile.setAgoraUid(Math.abs(savedUser.getId().getMostSignificantBits() % 10000000L));
             profile.setApproved(true);
-            profile.setAvailable(true);
+            profile.setAvailable(false);
             expertProfileRepository.save(profile);
         }
 

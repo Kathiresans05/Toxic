@@ -54,7 +54,7 @@ class AuthProvider extends ChangeNotifier {
             'audioRate': profile['audioRatePerMin'] ?? 10.0,
             'videoRate': profile['videoRatePerMin'] ?? 20.0,
             'isApproved': profile['approved'] ?? false,
-            'isOnline': profile['available'] == true,
+            'isOnline': false,
           };
           _socketService.connect(actualUserId, expertId: expertProfileId);
         } else {
@@ -209,7 +209,7 @@ class AuthProvider extends ChangeNotifier {
             'audioRate': profile['audioRatePerMin'] ?? 10.0,
             'videoRate': profile['videoRatePerMin'] ?? 20.0,
             'isApproved': profile['approved'] ?? false,
-            'isOnline': profile['available'] == true,
+            'isOnline': false,
           };
           _socketService.connect(actualUserId, expertId: expertProfileId);
           notifyListeners();

@@ -159,22 +159,25 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
     await authProvider.refreshProfile();
     final stats = await ApiService().getExpertStats();
     if (mounted) {
-      final online = authProvider.user?['isOnline'] == true;
       setState(() {
         _stats = stats;
-        _isOnline = online;
+        _isOnline = false; // Mandatory: Always OFFLINE by default on app entry
       });
 
       _setupIncomingCallListener();
+      ForegroundService().stopOnlineService();
 
-      if (online) {
-        ForegroundService().startOnlineService();
-        final userId = authProvider.user?['userId']?.toString() ?? '';
-        final expertId = authProvider.user?['expertId']?.toString() ?? authProvider.user?['id']?.toString() ?? '';
-        if (userId.isNotEmpty || expertId.isNotEmpty) {
-          SocketService().connect(userId, expertId: expertId);
-        }
-      }
+      final userId = authProvider.user?['userId']?.toString() ?? '';
+      final expertId = authProvider.user?['expertId']?.toString() ?? authProvider.user?['id']?.toString() ?? '';
+      final userPhone = authProvider.user?['phone']?.toString();
+
+      // Ensure backend status is also set to offline until creator explicitly flips switch
+      ApiService().toggleExpertStatus(
+        false,
+        expertId: expertId,
+        userId: userId,
+        phoneNumber: userPhone,
+      );
     }
   }
 
@@ -2279,13 +2282,12 @@ class AvailabilitySettingsScreen extends StatefulWidget {
 
 class _AvailabilitySettingsScreenState
     extends State<AvailabilitySettingsScreen> {
-  bool _isOnline = true;
+  bool _isOnline = false;
 
   @override
   void initState() {
     super.initState();
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    _isOnline = authProvider.user?['isOnline'] == true;
+    _isOnline = false;
   }
 
   bool _autoAccept = true;
