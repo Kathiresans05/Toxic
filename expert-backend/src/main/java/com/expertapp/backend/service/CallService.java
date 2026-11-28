@@ -90,13 +90,25 @@ public class CallService {
         session.setStatus(CallStatus.REQUESTED);
         CallSession saved = callSessionRepository.save(session);
 
+        String resolvedCallerName = request.getCallerName();
+        if (resolvedCallerName == null || resolvedCallerName.isBlank() || "Customer".equalsIgnoreCase(resolvedCallerName) || "User".equalsIgnoreCase(resolvedCallerName)) {
+            if (customer.getFullName() != null && !customer.getFullName().isBlank() && !"Customer".equalsIgnoreCase(customer.getFullName()) && !"User".equalsIgnoreCase(customer.getFullName())) {
+                resolvedCallerName = customer.getFullName();
+            } else if (customer.getPhoneNumber() != null && !customer.getPhoneNumber().isBlank()) {
+                resolvedCallerName = "User (" + customer.getPhoneNumber() + ")";
+            } else {
+                resolvedCallerName = "Customer";
+            }
+        }
+
         // Notify Creator via WebSocket (send to BOTH User UUID and ExpertProfile UUID for 100% delivery guarantee)
         Map<String, Object> wsAlert = new HashMap<>();
         wsAlert.put("event", "INCOMING_CALL");
         wsAlert.put("callId", callId);
         wsAlert.put("channelName", channelName);
         wsAlert.put("agoraToken", token);
-        wsAlert.put("callerName", customer.getFullName());
+        wsAlert.put("callerName", resolvedCallerName);
+        wsAlert.put("callerPhone", customer.getPhoneNumber());
         wsAlert.put("callerId", customer.getId().toString());
         wsAlert.put("callType", request.getCallType().name());
         wsAlert.put("pricePerMinute", rate);
@@ -318,7 +330,15 @@ public class CallService {
         resp.setCallId(session.getCallId());
         if (session.getCustomer() != null) {
             resp.setCustomerId(session.getCustomer().getId());
-            resp.setCustomerName(session.getCustomer().getFullName());
+            String cName = session.getCustomer().getFullName();
+            String cPhone = session.getCustomer().getPhoneNumber();
+            if (cName == null || cName.isBlank() || "Customer".equalsIgnoreCase(cName) || "User".equalsIgnoreCase(cName)) {
+                if (cPhone != null && !cPhone.isBlank()) {
+                    cName = "User (" + cPhone + ")";
+                }
+            }
+            resp.setCustomerName(cName != null ? cName : "Customer");
+            resp.setCustomerPhoneNumber(cPhone);
         }
         if (session.getExpert() != null) {
             resp.setExpertId(session.getExpert().getId());
@@ -333,6 +353,7 @@ public class CallService {
         resp.setRatePerMinute(session.getRatePerMinute());
         resp.setDurationSeconds(session.getDurationSeconds());
         resp.setTotalAmount(session.getTotalAmount());
+        resp.setExpertEarnings(session.getExpertEarnings() != null ? session.getExpertEarnings() : session.getTotalAmount());
         resp.setCreatedAt(session.getCreatedAt());
         return resp;
     }

@@ -83,11 +83,13 @@ class ApiService {
   Future<Map<String, dynamic>?> initiateCall({
     required String expertId,
     String callType = 'VIDEO',
+    String? callerName,
   }) async {
     try {
       final response = await _dio.post('/calls/initiate', data: {
         'expertId': expertId,
         'callType': callType.toUpperCase(),
+        if (callerName != null && callerName.isNotEmpty) 'callerName': callerName,
       });
       if (response.statusCode == 200 || response.statusCode == 201) {
         return Map<String, dynamic>.from(response.data);

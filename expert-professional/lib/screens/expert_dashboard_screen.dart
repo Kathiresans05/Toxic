@@ -98,20 +98,30 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
     SocketService().onIncomingCall = (data) {
       if (!mounted) return;
       if (ForegroundService.isIncomingCallShowing) {
-        debugPrint('IncomingCallScreen is already showing, ignoring duplicate socket event');
+        debugPrint(
+          'IncomingCallScreen is already showing, ignoring duplicate socket event',
+        );
         return;
       }
       ForegroundService.isIncomingCallShowing = true;
 
       final callId = data['callId']?.toString() ?? '';
-      final callerName = data['callerName']?.toString() ?? 'Customer';
+      final callerName = (data['callerName'] ??
+              data['customerName'] ??
+              data['callerPhone'] ??
+              data['caller']?['fullName'] ??
+              data['caller']?['name'] ??
+              'Customer')
+          .toString();
       final channelName = data['channelName']?.toString() ?? 'room_$callId';
       final pricePerMinute =
           double.tryParse(data['pricePerMinute']?.toString() ?? '') ?? 3.0;
       final callType = data['callType']?.toString().toLowerCase() ?? 'video';
       final agoraToken = data['agoraToken']?.toString();
 
-      debugPrint('Incoming Call received in Creator Dashboard: callId=$callId, caller=$callerName, channel=$channelName');
+      debugPrint(
+        'Incoming Call received in Creator Dashboard: callId=$callId, caller=$callerName, channel=$channelName',
+      );
 
       // Trigger Android native wake-lock, full-screen intent & heads-up notification
       ForegroundService().triggerIncomingCall(
@@ -141,8 +151,14 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
     };
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final userId = authProvider.user?['userId']?.toString() ?? authProvider.user?['uid']?.toString() ?? '';
-    final expertId = authProvider.user?['expertId']?.toString() ?? authProvider.user?['id']?.toString() ?? '';
+    final userId =
+        authProvider.user?['userId']?.toString() ??
+        authProvider.user?['uid']?.toString() ??
+        '';
+    final expertId =
+        authProvider.user?['expertId']?.toString() ??
+        authProvider.user?['id']?.toString() ??
+        '';
 
     if (userId.isNotEmpty || expertId.isNotEmpty) {
       SocketService().connect(userId, expertId: expertId);
@@ -168,7 +184,10 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
       ForegroundService().stopOnlineService();
 
       final userId = authProvider.user?['userId']?.toString() ?? '';
-      final expertId = authProvider.user?['expertId']?.toString() ?? authProvider.user?['id']?.toString() ?? '';
+      final expertId =
+          authProvider.user?['expertId']?.toString() ??
+          authProvider.user?['id']?.toString() ??
+          '';
       final userPhone = authProvider.user?['phone']?.toString();
 
       // Ensure backend status is also set to offline until creator explicitly flips switch
@@ -186,7 +205,9 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
       _isOnline = value;
     });
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final expertId = authProvider.user?['expertId']?.toString() ?? authProvider.user?['id']?.toString();
+    final expertId =
+        authProvider.user?['expertId']?.toString() ??
+        authProvider.user?['id']?.toString();
     final userId = authProvider.user?['userId']?.toString() ?? expertId;
     final userPhone = authProvider.user?['phone']?.toString();
 
@@ -313,21 +334,26 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
 
     final double walletBalance =
         double.tryParse(user['walletBalance']?.toString() ?? '') ?? 0.0;
-    final String todayEarnings = _stats?['todayEarnings']?.toString() ??
+    final String todayEarnings =
+        _stats?['todayEarnings']?.toString() ??
         user['todayEarnings']?.toString() ??
         '₹ ${walletBalance.toStringAsFixed(2)}';
-    final String totalCalls = _stats?['totalCalls']?.toString() ??
+    final String totalCalls =
+        _stats?['totalCalls']?.toString() ??
         user['totalConsultations']?.toString() ??
         user['totalCalls']?.toString() ??
         '0';
-    final String duration = _stats?['duration']?.toString() ??
+    final String duration =
+        _stats?['duration']?.toString() ??
         user['duration']?.toString() ??
         '00:00:00';
-    final String rating = _stats?['rating']?.toString() ??
+    final String rating =
+        _stats?['rating']?.toString() ??
         user['ratingAverage']?.toString() ??
         user['rating']?.toString() ??
         '5.0';
-    final String missedCalls = _stats?['missedCalls']?.toString() ??
+    final String missedCalls =
+        _stats?['missedCalls']?.toString() ??
         user['missedCalls']?.toString() ??
         '0';
 
@@ -1235,8 +1261,15 @@ class _CallHistoryViewState extends State<CallHistoryView> {
   List<dynamic> _filteredLogs() {
     if (_selectedCallFilter == 'All') return _callLogs;
     return _callLogs.where((log) {
-      final status = (log['status'] ?? '').toString().toLowerCase();
-      return status == _selectedCallFilter.toLowerCase();
+      final status = (log['status'] ?? '').toString().toUpperCase();
+      if (_selectedCallFilter == 'Completed') {
+        return status == 'ENDED' || status == 'COMPLETED';
+      } else if (_selectedCallFilter == 'Missed') {
+        return status == 'MISSED' || status == 'REQUESTED';
+      } else if (_selectedCallFilter == 'Cancelled') {
+        return status == 'CANCELLED' || status == 'REJECTED';
+      }
+      return status == _selectedCallFilter.toUpperCase();
     }).toList();
   }
 
@@ -1301,26 +1334,37 @@ class _CallHistoryViewState extends State<CallHistoryView> {
                     itemCount: _filteredLogs().length,
                     itemBuilder: (context, index) {
                       final log = _filteredLogs()[index];
-                      final customer = log['customer'] ?? {};
-                      final String name =
-                          customer['name'] ??
-                          customer['mobileNumber'] ??
-                          'Customer';
-                      final String avatar = customer['profilePhotoUrl'] ?? '';
+                      final customer = log['customer'] is Map ? log['customer'] : {};
+                      final String name = (log['customerName'] ??
+                              customer['fullName'] ??
+                              customer['name'] ??
+                              log['callerName'] ??
+                              log['customerPhoneNumber'] ??
+                              customer['mobileNumber'] ??
+                              (log['customerId'] != null
+                                  ? 'User ${log['customerId'].toString().substring(0, 4)}'
+                                  : 'Customer'))
+                          .toString();
+                      final String avatar = (customer['profilePhotoUrl'] ?? log['customerAvatar'] ?? '').toString();
                       final String firstLetter = name.isNotEmpty
                           ? name[0].toUpperCase()
                           : 'C';
+                      final num rawEarning = log['expertEarnings'] ??
+                          log['expertEarning'] ??
+                          log['totalAmount'] ??
+                          (customer['earning'] ?? 0);
                       final double earning =
-                          double.tryParse(
-                            log['expertEarning']?.toString() ?? '0',
-                          ) ??
-                          0.0;
+                          double.tryParse(rawEarning.toString()) ?? 0.0;
                       final int durationSecs = log['durationSeconds'] ?? 0;
                       final String durationStr =
                           '${(durationSecs ~/ 60).toString().padLeft(2, '0')}:${(durationSecs % 60).toString().padLeft(2, '0')} min';
-                      final String status =
-                          log['status']?.toString().toUpperCase() ??
-                          'COMPLETED';
+                      final String rawStatus =
+                          log['status']?.toString().toUpperCase() ?? 'ENDED';
+                      final String status = (rawStatus == 'ENDED' || rawStatus == 'COMPLETED')
+                          ? 'COMPLETED'
+                          : (rawStatus == 'REJECTED' || rawStatus == 'CANCELLED')
+                              ? 'CANCELLED'
+                              : rawStatus;
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 12),
@@ -1467,9 +1511,11 @@ class ProfileTabView extends StatelessWidget {
     String role = 'Friendly Listener & Companion';
     if (user['bio'] != null && user['bio'].toString().trim().isNotEmpty) {
       role = user['bio'].toString().trim();
-    } else if (user['categories'] is List && (user['categories'] as List).isNotEmpty) {
+    } else if (user['categories'] is List &&
+        (user['categories'] as List).isNotEmpty) {
       role = (user['categories'] as List).join(', ');
-    } else if (user['categories'] is String && (user['categories'] as String).trim().isNotEmpty) {
+    } else if (user['categories'] is String &&
+        (user['categories'] as String).trim().isNotEmpty) {
       role = user['categories'] as String;
     }
     final String photoUrl = user['profilePhotoUrl'] ?? '';
@@ -1478,7 +1524,8 @@ class ProfileTabView extends StatelessWidget {
     String languages = 'Tamil, English';
     if (user['languages'] is List && (user['languages'] as List).isNotEmpty) {
       languages = (user['languages'] as List).join(', ');
-    } else if (user['languages'] is String && (user['languages'] as String).trim().isNotEmpty) {
+    } else if (user['languages'] is String &&
+        (user['languages'] as String).trim().isNotEmpty) {
       languages = user['languages'] as String;
     }
 
@@ -2377,7 +2424,10 @@ class _AvailabilitySettingsScreenState
         final authProvider = Provider.of<AuthProvider>(context, listen: false);
         await authProvider.refreshProfile();
         final userId = authProvider.user?['userId']?.toString() ?? '';
-        final expertId = authProvider.user?['expertId']?.toString() ?? authProvider.user?['id']?.toString() ?? '';
+        final expertId =
+            authProvider.user?['expertId']?.toString() ??
+            authProvider.user?['id']?.toString() ??
+            '';
         if (val && (userId.isNotEmpty || expertId.isNotEmpty)) {
           SocketService().connect(userId, expertId: expertId);
         }

@@ -314,7 +314,23 @@ class _CallScreenState extends State<CallScreen> {
     final user = authProvider.user ?? {};
     final customerId = user['id'] ?? 'cust_1';
     _customerId = customerId.toString();
-    final customerName = user['name'] ?? 'Customer';
+    final String customerName = (user['fullName'] != null &&
+            user['fullName'].toString().trim().isNotEmpty &&
+            user['fullName'] != 'Customer' &&
+            user['fullName'] != 'User')
+        ? user['fullName'].toString()
+        : (user['name'] != null &&
+                user['name'].toString().trim().isNotEmpty &&
+                user['name'] != 'Customer' &&
+                user['name'] != 'User')
+            ? user['name'].toString()
+            : (user['phoneNumber'] != null &&
+                    user['phoneNumber'].toString().trim().isNotEmpty)
+                ? 'User (${user['phoneNumber']})'
+                : (user['email'] != null &&
+                        user['email'].toString().trim().isNotEmpty)
+                    ? user['email'].toString().split('@').first
+                    : 'Customer';
     final balance =
         double.tryParse(user['walletBalance']?.toString() ?? '0') ?? 0.0;
 

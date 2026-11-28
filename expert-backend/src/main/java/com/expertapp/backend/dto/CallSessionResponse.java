@@ -21,6 +21,8 @@ public class CallSessionResponse {
     private BigDecimal ratePerMinute;
     private Integer durationSeconds;
     private BigDecimal totalAmount;
+    private BigDecimal expertEarnings;
+    private String customerPhoneNumber;
     private Instant createdAt;
 
     public CallSessionResponse() {}
@@ -63,6 +65,12 @@ public class CallSessionResponse {
 
     public BigDecimal getTotalAmount() { return totalAmount; }
     public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
+
+    public BigDecimal getExpertEarnings() { return expertEarnings; }
+    public void setExpertEarnings(BigDecimal expertEarnings) { this.expertEarnings = expertEarnings; }
+
+    public String getCustomerPhoneNumber() { return customerPhoneNumber; }
+    public void setCustomerPhoneNumber(String customerPhoneNumber) { this.customerPhoneNumber = customerPhoneNumber; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

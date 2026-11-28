@@ -11,6 +11,8 @@ public class CallInitiateRequest {
 
     private CallType callType = CallType.VIDEO;
 
+    private String callerName;
+
     public CallInitiateRequest() {}
 
     public UUID getExpertId() { return expertId; }
@@ -18,4 +20,7 @@ public class CallInitiateRequest {
 
     public CallType getCallType() { return callType; }
     public void setCallType(CallType callType) { this.callType = callType; }
+
+    public String getCallerName() { return callerName; }
+    public void setCallerName(String callerName) { this.callerName = callerName; }
 }

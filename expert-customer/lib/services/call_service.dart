@@ -37,6 +37,7 @@ class CallService {
     final resp = await _apiService.initiateCall(
       expertId: expertId,
       callType: callType,
+      callerName: customerName,
     );
 
     if (resp != null && resp['callId'] != null) {
