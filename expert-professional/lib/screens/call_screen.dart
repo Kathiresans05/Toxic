@@ -586,10 +586,22 @@ class _CallScreenState extends State<CallScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.callType == 'video') {
-      return _buildVideoCallUI();
-    }
-    return _buildAudioCallUI();
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Tap the red End button to finish the call'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+      },
+      child: widget.callType == 'video'
+          ? _buildVideoCallUI()
+          : _buildAudioCallUI(),
+    );
   }
 
   Widget _buildVideoCallUI() {

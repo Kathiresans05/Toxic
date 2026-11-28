@@ -70,7 +70,7 @@ class ConnectaXForegroundService : Service() {
         acquireWakeLock()
 
         val notificationIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
         }
         val pendingIntent = PendingIntent.getActivity(
             this,
@@ -114,8 +114,7 @@ class ConnectaXForegroundService : Service() {
         val fullScreenIntent = Intent(this, MainActivity::class.java).apply {
             this.action = ACTION_INCOMING_CALL
             this.flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
             putExtra(EXTRA_CALLER_NAME, callerName)
             putExtra(EXTRA_CALL_ID, callId)
             putExtra(EXTRA_CHANNEL_NAME, channelName)
