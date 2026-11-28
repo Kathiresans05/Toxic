@@ -175,7 +175,40 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
   Future<void> _loadDashboardData() async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     await authProvider.refreshProfile();
-    final stats = await ApiService().getExpertStats();
+    final Map<String, dynamic> stats =
+        Map<String, dynamic>.from(await ApiService().getExpertStats() ?? {});
+
+    // Ensure total duration and completed calls are always accurately calculated from call history
+    try {
+      final history = await ApiService().getCallHistory();
+      if (history != null) {
+        int totalSecs = 0;
+        int completedCount = 0;
+        for (var c in history) {
+          final s = (c['status'] ?? '').toString().toUpperCase();
+          if (s == 'ENDED' || s == 'COMPLETED') {
+            final int sec =
+                int.tryParse(c['durationSeconds']?.toString() ?? '0') ?? 0;
+            totalSecs += sec;
+            completedCount++;
+          }
+        }
+        if (totalSecs > 0) {
+          final h = (totalSecs ~/ 3600).toString().padLeft(2, '0');
+          final m = ((totalSecs % 3600) ~/ 60).toString().padLeft(2, '0');
+          final s = (totalSecs % 60).toString().padLeft(2, '0');
+          stats['duration'] = '$h:$m:$s';
+          stats['durationSeconds'] = totalSecs;
+        }
+        if (completedCount > 0 &&
+            (stats['totalCalls'] == null ||
+                stats['totalCalls'] == '0' ||
+                stats['totalCalls'] == 0)) {
+          stats['totalCalls'] = completedCount;
+        }
+      }
+    } catch (_) {}
+
     if (mounted) {
       setState(() {
         _stats = stats;

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -107,8 +108,18 @@ public class ExpertController {
         Long totalDurationSec = 0L;
         Long missedCount = 0L;
         try {
-            totalDurationSec = callSessionRepository.getTotalDurationSecondsByExpertId(expert.getId());
-            missedCount = callSessionRepository.getMissedCallsCountByExpertId(expert.getId());
+            List<CallSession> sessions = callSessionRepository.findAllByExpertId(expert.getId());
+            if (sessions != null) {
+                for (CallSession s : sessions) {
+                    if (s.getStatus() == CallStatus.ENDED) {
+                        if (s.getDurationSeconds() != null && s.getDurationSeconds() > 0) {
+                            totalDurationSec += s.getDurationSeconds();
+                        }
+                    } else if (s.getStatus() == CallStatus.REJECTED || s.getStatus() == CallStatus.MISSED || s.getStatus() == CallStatus.CANCELLED) {
+                        missedCount++;
+                    }
+                }
+            }
         } catch (Exception ignored) {}
 
         if (totalDurationSec == null) totalDurationSec = 0L;
