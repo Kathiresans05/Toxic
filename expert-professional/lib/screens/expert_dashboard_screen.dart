@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:expert_professional/providers/auth_provider.dart';
 import 'package:expert_professional/services/api_service.dart';
@@ -374,7 +375,11 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
         (user['categories'] as List).isNotEmpty) {
       role = (user['categories'] as List).join(', ');
     }
-    final String photoUrl = user['profilePhotoUrl'] ?? '';
+    final String photoUrl = (user['user']?['avatarUrl'] ??
+            user['avatarUrl'] ??
+            user['profilePhotoUrl'] ??
+            '')
+        .toString();
     final String firstLetter = name.isNotEmpty ? name[0].toUpperCase() : 'E';
 
     final double walletBalance =
@@ -457,37 +462,61 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
           // User Profile Row
           Row(
             children: [
-              // Avatar with glow ring
-              Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: ExpertColors.primaryYellow,
-                    width: 2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: ExpertColors.primaryYellow.withValues(alpha: 0.3),
-                      blurRadius: 10,
+              // Avatar with glow ring (tap to upload/change photo)
+              GestureDetector(
+                onTap: () => _showAvatarUploadSheet(context),
+                child: Stack(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: ExpertColors.primaryYellow,
+                          width: 2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: ExpertColors.primaryYellow.withValues(alpha: 0.3),
+                            blurRadius: 10,
+                          ),
+                        ],
+                      ),
+                      child: CircleAvatar(
+                        radius: 36,
+                        backgroundColor: Colors.transparent,
+                        child: ClipOval(
+                          child: photoUrl.isNotEmpty
+                              ? Image.network(
+                                  photoUrl,
+                                  width: 72,
+                                  height: 72,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      _buildFallbackAvatar(firstLetter),
+                                )
+                              : _buildFallbackAvatar(firstLetter),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: ExpertColors.primaryYellow,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: ExpertColors.background, width: 2),
+                        ),
+                        child: const Icon(
+                          Icons.camera_alt_rounded,
+                          color: Colors.black,
+                          size: 14,
+                        ),
+                      ),
                     ),
                   ],
-                ),
-                child: CircleAvatar(
-                  radius: 36,
-                  backgroundColor: Colors.transparent,
-                  child: ClipOval(
-                    child: photoUrl.isNotEmpty
-                        ? Image.network(
-                            photoUrl,
-                            width: 72,
-                            height: 72,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                _buildFallbackAvatar(firstLetter),
-                          )
-                        : _buildFallbackAvatar(firstLetter),
-                  ),
                 ),
               ),
               const SizedBox(width: 16),
@@ -835,6 +864,20 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
     );
   }
 
+  Future<void> _showAvatarUploadSheet(BuildContext context) async {
+    await showCreatorAvatarUploadSheet(
+      context,
+      onUploaded: (url) {
+        if (mounted) {
+          setState(() {
+            _stats ??= {};
+            _stats!['avatarUrl'] = url;
+          });
+        }
+      },
+    );
+  }
+
   Widget _buildFallbackAvatar(String letter) {
     return Container(
       width: 72,
@@ -1023,7 +1066,11 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
     }
     final String mobile =
         user['mobileNumber'] ?? user['phone'] ?? (user['email'] ?? 'N/A');
-    final String photoUrl = user['profilePhotoUrl'] ?? '';
+    final String photoUrl = (user['user']?['avatarUrl'] ??
+            user['avatarUrl'] ??
+            user['profilePhotoUrl'] ??
+            '')
+        .toString();
     final String firstLetter = name.isNotEmpty ? name[0].toUpperCase() : 'E';
 
     return Drawer(
@@ -1578,6 +1625,99 @@ class _CallHistoryViewState extends State<CallHistoryView> {
 // -----------------------------------------------------------------------------
 // TAB 4: Profile Tab Screen (Image 4)
 // -----------------------------------------------------------------------------
+Future<void> showCreatorAvatarUploadSheet(
+  BuildContext context, {
+  void Function(String url)? onUploaded,
+}) async {
+  final ImageSource? source = await showModalBottomSheet<ImageSource>(
+    context: context,
+    backgroundColor: ExpertColors.cardBg,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Update Profile Photo',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_rounded, color: ExpertColors.primaryYellow),
+              title: const Text('Take Photo (Camera)', style: TextStyle(color: Colors.white)),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_rounded, color: ExpertColors.primaryYellow),
+              title: const Text('Choose from Gallery', style: TextStyle(color: Colors.white)),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  if (source == null || !context.mounted) return;
+
+  try {
+    final XFile? picked = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 800,
+      maxHeight: 800,
+      imageQuality: 75,
+    );
+    if (picked == null || !context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Uploading profile photo...'),
+        duration: Duration(seconds: 10),
+      ),
+    );
+
+    final String? uploadedUrl = await ApiService().uploadAvatar(picked.path);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    if (uploadedUrl != null && uploadedUrl.isNotEmpty) {
+      Provider.of<AuthProvider>(context, listen: false).updateAvatarUrl(uploadedUrl);
+      onUploaded?.call(uploadedUrl);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profile photo updated!'),
+          backgroundColor: Color(0xFF2E7D32),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Upload failed. Please try again.'),
+          backgroundColor: Color(0xFFD32F2F),
+        ),
+      );
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error picking image: $e'),
+          backgroundColor: const Color(0xFFD32F2F),
+        ),
+      );
+    }
+  }
+}
+
 class ProfileTabView extends StatelessWidget {
   const ProfileTabView({super.key});
 
@@ -1609,7 +1749,11 @@ class ProfileTabView extends StatelessWidget {
         (user['categories'] as String).trim().isNotEmpty) {
       role = user['categories'] as String;
     }
-    final String photoUrl = user['profilePhotoUrl'] ?? '';
+    final String photoUrl = (user['user']?['avatarUrl'] ??
+            user['avatarUrl'] ??
+            user['profilePhotoUrl'] ??
+            '')
+        .toString();
     final String firstLetter = name.isNotEmpty ? name[0].toUpperCase() : 'E';
     final String experienceYears = user['experienceYears']?.toString() ?? '1+';
     String languages = 'Tamil, English';
@@ -1641,9 +1785,11 @@ class ProfileTabView extends StatelessWidget {
 
           // Avatar display with pencil clicker
           Center(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
+            child: GestureDetector(
+              onTap: () => showCreatorAvatarUploadSheet(context),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
                 Container(
                   width: 140,
                   height: 140,
@@ -1698,6 +1844,7 @@ class ProfileTabView extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
             ),
           ),
           const SizedBox(height: 18),

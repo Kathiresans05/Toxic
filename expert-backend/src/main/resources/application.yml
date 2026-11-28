@@ -70,13 +70,20 @@ app:
       secret-key: ${CASHFREE_SECRET_KEY:}
       api-version: "2023-08-01"
 
-  # AWS S3 Storage
+  # AWS S3 / Cloudflare R2 Storage
   aws:
     s3:
       bucket-name: ${AWS_S3_BUCKET:expert-app-media}
       region: ${AWS_REGION:us-east-1}
       access-key: ${AWS_ACCESS_KEY_ID:}
       secret-key: ${AWS_SECRET_ACCESS_KEY:}
+
+  r2:
+    endpoint: ${R2_ENDPOINT:https://d2c2263d8d77ae4a510578a7ded17099.r2.cloudflarestorage.com}
+    bucket-name: ${R2_BUCKET_NAME:toxicfrnd}
+    access-key: ${R2_ACCESS_KEY:}
+    secret-key: ${R2_SECRET_KEY:}
+    public-url: ${R2_PUBLIC_URL:}
 
 # Actuator & Prometheus Metrics
 management:

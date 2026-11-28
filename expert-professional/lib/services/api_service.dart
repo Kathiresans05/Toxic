@@ -54,6 +54,29 @@ class ApiService {
     }
   }
 
+  Future<String?> uploadAvatar(String filePath) async {
+    try {
+      final formData = FormData.fromMap({
+        'file': await MultipartFile.fromFile(
+          filePath,
+          filename: 'avatar.jpg',
+        ),
+      });
+      final response = await _dio.post(
+        '/experts/avatar',
+        data: formData,
+        options: Options(contentType: 'multipart/form-data'),
+      );
+      if (response.data is Map) {
+        return response.data['avatarUrl']?.toString();
+      }
+      return null;
+    } catch (e) {
+      print('Upload Avatar Error: $e');
+      return null;
+    }
+  }
+
   Future<Map<String, dynamic>?> recordCompletedCall({
     int durationSeconds = 225,
     double amountCharged = 25.0,

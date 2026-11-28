@@ -50,6 +50,8 @@ class AuthProvider extends ChangeNotifier {
             'userId': actualUserId,
             'uid': actualUserId,
             'name': (profile['user'] is Map ? profile['user']['fullName'] : null) ?? 'Creator',
+            'avatarUrl': (profile['user'] is Map ? profile['user']['avatarUrl'] : null) ?? '',
+            'profilePhotoUrl': (profile['user'] is Map ? profile['user']['avatarUrl'] : null) ?? '',
             'headline': profile['headline'] ?? 'Consultant',
             'audioRate': profile['audioRatePerMin'] ?? 10.0,
             'videoRate': profile['videoRatePerMin'] ?? 20.0,
@@ -200,6 +202,8 @@ class AuthProvider extends ChangeNotifier {
             'name': profile['user'] is Map ? profile['user']['fullName'] : (profile['name'] ?? 'Creator'),
             'email': profile['user'] is Map ? profile['user']['email'] : (profile['email'] ?? ''),
             'phone': profile['user'] is Map ? profile['user']['phoneNumber'] : (profile['phoneNumber'] ?? ''),
+            'avatarUrl': (profile['user'] is Map ? profile['user']['avatarUrl'] : null) ?? '',
+            'profilePhotoUrl': (profile['user'] is Map ? profile['user']['avatarUrl'] : null) ?? '',
             'walletBalance': profile['walletBalance'] ?? 0.0,
             'totalConsultations': profile['totalConsultations'] ?? 0,
             'ratingAverage': profile['ratingAverage'] ?? 5.0,
@@ -217,6 +221,15 @@ class AuthProvider extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('Refresh error: $e');
+    }
+  }
+
+  void updateAvatarUrl(String url) {
+    if (_user != null) {
+      _user = Map<String, dynamic>.from(_user!);
+      _user!['avatarUrl'] = url;
+      _user!['profilePhotoUrl'] = url;
+      notifyListeners();
     }
   }
 }

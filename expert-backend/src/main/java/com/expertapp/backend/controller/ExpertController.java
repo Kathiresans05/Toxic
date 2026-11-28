@@ -2,12 +2,15 @@ package com.expertapp.backend.controller;
 
 import com.expertapp.backend.entity.*;
 import com.expertapp.backend.repository.*;
+import com.expertapp.backend.service.StorageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -26,6 +29,7 @@ public class ExpertController {
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
     private final CallSessionRepository callSessionRepository;
+    private final StorageService storageService;
     private final com.expertapp.backend.websocket.CallSignalingWebSocketHandler webSocketHandler;
 
     public ExpertController(
@@ -34,12 +38,14 @@ public class ExpertController {
             ReviewRepository reviewRepository,
             UserRepository userRepository,
             CallSessionRepository callSessionRepository,
+            StorageService storageService,
             com.expertapp.backend.websocket.CallSignalingWebSocketHandler webSocketHandler) {
         this.expertProfileRepository = expertProfileRepository;
         this.kycVerificationRepository = kycVerificationRepository;
         this.reviewRepository = reviewRepository;
         this.userRepository = userRepository;
         this.callSessionRepository = callSessionRepository;
+        this.storageService = storageService;
         this.webSocketHandler = webSocketHandler;
     }
 
@@ -139,8 +145,59 @@ public class ExpertController {
         stats.put("durationSeconds", totalDurationSec);
         stats.put("rating", rating);
         stats.put("missedCalls", missedCount);
+        if (expert.getUser() != null && expert.getUser().getAvatarUrl() != null) {
+            stats.put("avatarUrl", expert.getUser().getAvatarUrl());
+        }
 
         return ResponseEntity.ok(stats);
+    }
+
+    @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Upload or update creator profile photo to Cloudflare R2")
+    public ResponseEntity<?> uploadAvatar(@RequestParam("file") MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Image file is required"));
+        }
+        if (file.getSize() > 5 * 1024 * 1024) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Image size must be under 5MB"));
+        }
+
+        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        UUID userId = extractUserId(auth);
+        String authName = auth != null ? auth.getName() : null;
+
+        ExpertProfile expert = null;
+        if (userId != null) {
+            expert = expertProfileRepository.findByUserId(userId).orElse(null);
+        }
+        if (expert == null && authName != null && !authName.equals("anonymousUser")) {
+            expert = expertProfileRepository.findAll().stream()
+                    .filter(e -> e.getUser() != null && (
+                            authName.equalsIgnoreCase(e.getUser().getEmail()) ||
+                            authName.equalsIgnoreCase(e.getUser().getPhoneNumber())
+                    ))
+                    .findFirst().orElse(null);
+        }
+
+        User targetUser = expert != null ? expert.getUser() : (userId != null ? userRepository.findById(userId).orElse(null) : null);
+        if (targetUser == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Authenticated user not found"));
+        }
+
+        try {
+            String url = storageService.uploadFile(file, "avatars");
+            if (url.startsWith("/")) {
+                url = "https://toxic-g6q7.onrender.com" + url;
+            }
+            targetUser.setAvatarUrl(url);
+            userRepository.save(targetUser);
+            return ResponseEntity.ok(Map.of(
+                    "avatarUrl", url,
+                    "message", "Profile photo updated successfully"
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(Map.of("error", "Upload failed: " + e.getMessage()));
+        }
     }
 
     @GetMapping("/earnings")
