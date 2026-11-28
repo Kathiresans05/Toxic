@@ -106,15 +106,25 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
       ForegroundService.isIncomingCallShowing = true;
 
       final callId = data['callId']?.toString() ?? '';
-      final rawName = data['callerName']?.toString() ?? data['customerName']?.toString();
-      final phone = data['callerPhone']?.toString() ?? data['customerPhoneNumber']?.toString();
-      final callerName = (rawName != null && rawName.trim().isNotEmpty && rawName != 'Customer' && rawName != 'User')
+      final rawName =
+          data['callerName']?.toString() ??
+          data['customerName']?.toString() ??
+          data['caller']?['fullName']?.toString() ??
+          data['caller']?['name']?.toString();
+      final phone =
+          data['callerPhone']?.toString() ??
+          data['customerPhoneNumber']?.toString();
+      final callerName =
+          (rawName != null &&
+              rawName.trim().isNotEmpty &&
+              rawName != 'Customer' &&
+              rawName != 'User')
           ? rawName
           : (phone != null && phone.trim().isNotEmpty)
-              ? 'User ($phone)'
-              : (rawName != null && rawName.trim().isNotEmpty)
-                  ? rawName
-                  : 'Customer';
+          ? 'User ($phone)'
+          : (rawName != null && rawName.trim().isNotEmpty)
+          ? rawName
+          : 'Customer';
       final channelName = data['channelName']?.toString() ?? 'room_$callId';
       final pricePerMinute =
           double.tryParse(data['pricePerMinute']?.toString() ?? '') ?? 3.0;
@@ -814,10 +824,7 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
                 const SizedBox(height: 4),
                 const Text(
                   'You are ready for instant calls when Online',
-                  style: TextStyle(
-                    color: ExpertColors.textMuted,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: ExpertColors.textMuted, fontSize: 12),
                 ),
               ],
             ),
@@ -912,6 +919,51 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
     );
   }
 
+  Widget _buildSlotRow(String time, String status, bool isBooked) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      decoration: BoxDecoration(
+        color: ExpertColors.cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: ExpertColors.borderColor),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.access_time_rounded,
+                color: isBooked
+                    ? ExpertColors.primaryYellow
+                    : ExpertColors.textMuted,
+                size: 20,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                time,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          Text(
+            status,
+            style: TextStyle(
+              color: isBooked
+                  ? ExpertColors.primaryYellow
+                  : ExpertColors.textMuted,
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   // ---------------------------------------------------------------------------
   // TAB 3: Earnings Tab
@@ -1363,22 +1415,30 @@ class _CallHistoryViewState extends State<CallHistoryView> {
                     itemCount: _filteredLogs().length,
                     itemBuilder: (context, index) {
                       final log = _filteredLogs()[index];
-                      final customer = log['customer'] is Map ? log['customer'] : {};
-                      final String name = (log['customerName'] ??
-                              customer['fullName'] ??
-                              customer['name'] ??
-                              log['callerName'] ??
-                              log['customerPhoneNumber'] ??
-                              customer['mobileNumber'] ??
-                              (log['customerId'] != null
-                                  ? 'User ${log['customerId'].toString().substring(0, 4)}'
-                                  : 'Customer'))
-                          .toString();
-                      final String avatar = (customer['profilePhotoUrl'] ?? log['customerAvatar'] ?? '').toString();
+                      final customer = log['customer'] is Map
+                          ? log['customer']
+                          : {};
+                      final String name =
+                          (log['customerName'] ??
+                                  customer['fullName'] ??
+                                  customer['name'] ??
+                                  log['callerName'] ??
+                                  log['customerPhoneNumber'] ??
+                                  customer['mobileNumber'] ??
+                                  (log['customerId'] != null
+                                      ? 'User ${log['customerId'].toString().substring(0, 4)}'
+                                      : 'Customer'))
+                              .toString();
+                      final String avatar =
+                          (customer['profilePhotoUrl'] ??
+                                  log['customerAvatar'] ??
+                                  '')
+                              .toString();
                       final String firstLetter = name.isNotEmpty
                           ? name[0].toUpperCase()
                           : 'C';
-                      final num rawEarning = log['expertEarnings'] ??
+                      final num rawEarning =
+                          log['expertEarnings'] ??
                           log['expertEarning'] ??
                           log['totalAmount'] ??
                           (customer['earning'] ?? 0);
@@ -1389,11 +1449,13 @@ class _CallHistoryViewState extends State<CallHistoryView> {
                           '${(durationSecs ~/ 60).toString().padLeft(2, '0')}:${(durationSecs % 60).toString().padLeft(2, '0')} min';
                       final String rawStatus =
                           log['status']?.toString().toUpperCase() ?? 'ENDED';
-                      final String status = (rawStatus == 'ENDED' || rawStatus == 'COMPLETED')
+                      final String status =
+                          (rawStatus == 'ENDED' || rawStatus == 'COMPLETED')
                           ? 'COMPLETED'
-                          : (rawStatus == 'REJECTED' || rawStatus == 'CANCELLED')
-                              ? 'CANCELLED'
-                              : rawStatus;
+                          : (rawStatus == 'REJECTED' ||
+                                rawStatus == 'CANCELLED')
+                          ? 'CANCELLED'
+                          : rawStatus;
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 12),
