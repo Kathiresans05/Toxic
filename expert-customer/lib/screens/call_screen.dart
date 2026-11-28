@@ -45,6 +45,11 @@ class _CallScreenState extends State<CallScreen> {
   bool _isSpeakerOn = true;
   bool _isCameraOff = false;
   bool _isCallActive = false;
+  bool _isCallEnded = false;
+  int _rating = 5;
+  bool _isSubmittingReview = false;
+  double _finalAmountCharged = 0.0;
+  int _finalDurationSeconds = 0;
   String _status = 'Connecting...';
   String? _currentCallId;
   RtcEngine? _engine;
@@ -571,12 +576,32 @@ class _CallScreenState extends State<CallScreen> {
     FlutterRingtonePlayer().stop();
     _durationTimer?.cancel();
     _billingTimer?.cancel();
-
-    _isCallActive = false;
+    _ringTimeoutTimer?.cancel();
 
     final finalCallId = _currentCallId ?? 'call_${DateTime.now().millisecondsSinceEpoch}';
     final billedMinutes = (_secondsElapsed <= 0) ? 1 : ((_secondsElapsed - 1) ~/ 60 + 1);
     final amountCharged = billedMinutes * widget.pricePerMinute;
+
+    _finalDurationSeconds = _secondsElapsed;
+    _finalAmountCharged = amountCharged;
+
+    try {
+      await _engine?.stopPreview();
+      await _engine?.leaveChannel();
+      await _engine?.release();
+    } catch (_) {}
+    _engine = null;
+    _remoteVideoController?.dispose();
+    _remoteVideoController = null;
+    _localVideoController?.dispose();
+    _localVideoController = null;
+
+    if (mounted) {
+      setState(() {
+        _isCallActive = false;
+        _isCallEnded = true;
+      });
+    }
 
     // Immediately record completed call locally so history is never lost
     CallHistoryService().saveCall({
@@ -585,8 +610,8 @@ class _CallScreenState extends State<CallScreen> {
       'expertName': widget.expertName,
       'headline': 'Creator & Consultant',
       'callType': widget.callType.toUpperCase(),
-      'durationSeconds': _secondsElapsed,
-      'totalAmount': amountCharged > 0 ? amountCharged.toStringAsFixed(2) : widget.pricePerMinute.toStringAsFixed(0),
+      'durationSeconds': _finalDurationSeconds,
+      'totalAmount': _finalAmountCharged > 0 ? _finalAmountCharged.toStringAsFixed(2) : widget.pricePerMinute.toStringAsFixed(0),
       'createdAt': DateTime.now().toUtc().toIso8601String(),
       'status': 'ENDED',
     });
@@ -594,8 +619,8 @@ class _CallScreenState extends State<CallScreen> {
     if (_currentCallId != null) {
       await CallService().endCall(
         _currentCallId!,
-        _secondsElapsed,
-        amountCharged,
+        _finalDurationSeconds,
+        _finalAmountCharged,
       );
 
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
@@ -604,15 +629,9 @@ class _CallScreenState extends State<CallScreen> {
         customerId,
         widget.expertId,
         widget.pricePerMinute,
-        _secondsElapsed,
+        _finalDurationSeconds,
       );
     }
-
-    try {
-      await _engine?.leaveChannel();
-      await _engine?.release();
-    } catch (_) {}
-    _engine = null;
 
     if (isReported) {
       if (mounted) {
@@ -646,10 +665,6 @@ class _CallScreenState extends State<CallScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Call ended: $reason')));
-    }
-
-    if (mounted) {
-      _showRatingDialog();
     }
   }
 
@@ -847,165 +862,260 @@ class _CallScreenState extends State<CallScreen> {
     _endCall(reason: 'Reported: $reason', isReported: true);
   }
 
-  void _showRatingDialog() {
-    int rating = 5;
+  Widget _buildCallEndedScreen() {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final bgColor = isLight ? AppTheme.lightBackground : const Color(0xFF0E0E12);
+    final cardBg = isLight ? AppTheme.lightCardColor : const Color(0xFF16161E);
+    final titleColor = isLight ? AppTheme.lightTextPrimary : Colors.white;
+    final subtextColor = isLight ? AppTheme.lightTextSecondary : Colors.white70;
 
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (context) {
-        final isLight = Theme.of(context).brightness == Brightness.light;
-        final dialogBg = isLight
-            ? AppTheme.lightCardColor
-            : AppTheme.darkCardColor;
-        final titleColor = isLight ? AppTheme.lightTextPrimary : Colors.white;
-        final subtextColor = isLight
-            ? AppTheme.lightTextSecondary
-            : Colors.grey;
+    final minutes = _finalDurationSeconds ~/ 60;
+    final seconds = _finalDurationSeconds % 60;
+    final durationFormatted = '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
 
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              backgroundColor: dialogBg,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-              contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-              title: Center(
-                child: Text(
-                  'Rate your Call',
-                  style: TextStyle(
-                    color: titleColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
+    return Scaffold(
+      backgroundColor: bgColor,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.close, color: titleColor),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          'Call Summary',
+          style: TextStyle(color: titleColor, fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        centerTitle: true,
+      ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Expert Avatar with golden border
+                Container(
+                  width: 90,
+                  height: 90,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppTheme.primary, width: 3),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.primary.withValues(alpha: 0.3),
+                        blurRadius: 20,
+                        spreadRadius: 2,
+                      ),
+                    ],
                   ),
-                ),
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'How was your session with ${widget.expertName}?',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: subtextColor, fontSize: 13),
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(5, (index) {
-                      final starValue = index + 1;
-                      return IconButton(
-                        icon: Icon(
-                          starValue <= rating
-                              ? Icons.star_rounded
-                              : Icons.star_outline_rounded,
-                          color: Colors.amber,
-                          size: 38,
-                        ),
-                        onPressed: () {
-                          setDialogState(() {
-                            rating = starValue;
-                          });
-                        },
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    rating == 5
-                        ? '⭐⭐⭐⭐⭐ Excellent'
-                        : rating == 4
-                        ? '⭐⭐⭐⭐ Good'
-                        : rating == 3
-                        ? '⭐⭐⭐ Average'
-                        : rating == 2
-                        ? '⭐⭐ Needs Improvement'
-                        : '⭐ Poor',
-                    style: TextStyle(
-                      color: isLight
-                          ? const Color(0xFFB45309)
-                          : AppTheme.primary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                ],
-              ),
-              actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              actions: [
-                Row(
-                  children: [
-                    // Optional: Skip button
-                    Expanded(
-                      child: SizedBox(
-                        height: 46,
-                        child: TextButton(
-                          onPressed: () {
-                            Navigator.pop(context); // close dialog
-                            Navigator.pop(context); // return to HomeScreen
-                          },
-                          style: TextButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Text(
-                            'Skip',
-                            style: TextStyle(
-                              color: subtextColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
+                  child: Center(
+                    child: Text(
+                      widget.expertName.isNotEmpty ? widget.expertName[0].toUpperCase() : 'C',
+                      style: const TextStyle(
+                        fontSize: 36,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primary,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    // Submit Rating button
-                    Expanded(
-                      child: SizedBox(
-                        height: 46,
-                        child: ElevatedButton(
-                          onPressed: () async {
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  widget.expertName,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: titleColor,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
+                  ),
+                  child: const Text(
+                    'Call Completed',
+                    style: TextStyle(
+                      color: Colors.greenAccent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // Stats card: Duration & Charged
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isLight ? Colors.grey.shade300 : Colors.white10,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      Column(
+                        children: [
+                          Text(
+                            'Duration',
+                            style: TextStyle(color: subtextColor, fontSize: 13),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            durationFormatted,
+                            style: TextStyle(
+                              color: titleColor,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        width: 1,
+                        height: 36,
+                        color: isLight ? Colors.grey.shade300 : Colors.white12,
+                      ),
+                      Column(
+                        children: [
+                          Text(
+                            'Total Charged',
+                            style: TextStyle(color: subtextColor, fontSize: 13),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '₹${_finalAmountCharged.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              color: AppTheme.primary,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 28),
+
+                // Rating Section
+                Text(
+                  'How was your session with ${widget.expertName}?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: subtextColor, fontSize: 14),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(5, (index) {
+                    final starValue = index + 1;
+                    return IconButton(
+                      icon: Icon(
+                        starValue <= _rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                        color: Colors.amber,
+                        size: 38,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _rating = starValue;
+                        });
+                      },
+                    );
+                  }),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _rating == 5
+                      ? '⭐⭐⭐⭐⭐ Excellent'
+                      : _rating == 4
+                          ? '⭐⭐⭐⭐ Good'
+                          : _rating == 3
+                              ? '⭐⭐⭐ Average'
+                              : _rating == 2
+                                  ? '⭐⭐ Needs Improvement'
+                                  : '⭐ Poor',
+                  style: const TextStyle(
+                    color: AppTheme.primary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 32),
+
+                // Action buttons
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed: _isSubmittingReview
+                        ? null
+                        : () async {
+                            setState(() {
+                              _isSubmittingReview = true;
+                            });
                             try {
                               await _apiService.client.post(
                                 '/experts/${widget.expertId}/reviews',
-                                data: {'rating': rating, 'reviewText': ''},
+                                data: {'rating': _rating, 'reviewText': ''},
                               );
                             } catch (e) {
-                              print('Submit Rating Error: $e');
+                              debugPrint('Submit Rating Error: $e');
                             }
-                            if (context.mounted) {
-                              Navigator.pop(context); // close dialog
-                              Navigator.pop(context); // return to HomeScreen
+                            if (mounted) {
+                              Navigator.of(context).pop();
                             }
                           },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primary,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: _isSubmittingReview
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.black,
                             ),
-                            elevation: 0,
-                          ),
-                          child: const Text(
-                            'Submit',
+                          )
+                        : const Text(
+                            'Submit Rating',
                             style: TextStyle(
                               color: Colors.black,
                               fontWeight: FontWeight.bold,
-                              fontSize: 15,
+                              fontSize: 16,
                             ),
                           ),
-                        ),
-                      ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(
+                    'Skip & Return to Home',
+                    style: TextStyle(
+                      color: subtextColor,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
                     ),
-                  ],
+                  ),
                 ),
               ],
-            );
-          },
-        );
-      },
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1142,6 +1252,9 @@ class _CallScreenState extends State<CallScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isCallEnded) {
+      return _buildCallEndedScreen();
+    }
     final isVideo = widget.callType == 'video';
 
     return Scaffold(

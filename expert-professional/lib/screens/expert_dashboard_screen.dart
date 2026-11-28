@@ -106,13 +106,15 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
       ForegroundService.isIncomingCallShowing = true;
 
       final callId = data['callId']?.toString() ?? '';
-      final callerName = (data['callerName'] ??
-              data['customerName'] ??
-              data['callerPhone'] ??
-              data['caller']?['fullName'] ??
-              data['caller']?['name'] ??
-              'Customer')
-          .toString();
+      final rawName = data['callerName']?.toString() ?? data['customerName']?.toString();
+      final phone = data['callerPhone']?.toString() ?? data['customerPhoneNumber']?.toString();
+      final callerName = (rawName != null && rawName.trim().isNotEmpty && rawName != 'Customer' && rawName != 'User')
+          ? rawName
+          : (phone != null && phone.trim().isNotEmpty)
+              ? 'User ($phone)'
+              : (rawName != null && rawName.trim().isNotEmpty)
+                  ? rawName
+                  : 'Customer';
       final channelName = data['channelName']?.toString() ?? 'room_$callId';
       final pricePerMinute =
           double.tryParse(data['pricePerMinute']?.toString() ?? '') ?? 3.0;
@@ -731,9 +733,16 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
                 ),
               ),
               GestureDetector(
-                onTap: () {},
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AvailabilitySettingsScreen(),
+                    ),
+                  );
+                },
                 child: const Text(
-                  'View All',
+                  'Manage',
                   style: TextStyle(
                     color: ExpertColors.primaryYellow,
                     fontSize: 14,
@@ -745,9 +754,41 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
           ),
           const SizedBox(height: 16),
 
-          _buildSlotRow('10:00 AM - 11:00 AM', 'Booked', true),
-          const SizedBox(height: 12),
-          _buildSlotRow('11:30 AM - 12:30 PM', 'Available', false),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+            decoration: BoxDecoration(
+              color: ExpertColors.cardBg,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: ExpertColors.borderColor),
+            ),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.event_available_rounded,
+                  color: ExpertColors.textMuted,
+                  size: 32,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'No Bookings Scheduled',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'You are ready for instant calls when Online',
+                  style: TextStyle(
+                    color: ExpertColors.textMuted,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 24),
         ],
       ),
@@ -838,51 +879,6 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
     );
   }
 
-  Widget _buildSlotRow(String time, String status, bool isBooked) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      decoration: BoxDecoration(
-        color: ExpertColors.cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: ExpertColors.borderColor),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.access_time_rounded,
-                color: isBooked
-                    ? ExpertColors.primaryYellow
-                    : ExpertColors.textMuted,
-                size: 20,
-              ),
-              const SizedBox(width: 12),
-              Text(
-                time,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          Text(
-            status,
-            style: TextStyle(
-              color: isBooked
-                  ? ExpertColors.primaryYellow
-                  : ExpertColors.textMuted,
-              fontWeight: FontWeight.bold,
-              fontSize: 14,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   // ---------------------------------------------------------------------------
   // TAB 3: Earnings Tab
