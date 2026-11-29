@@ -135,74 +135,75 @@ class _HomeScreenState extends State<HomeScreen> {
               color: _bgWarmPeach,
             ),
           ),
-          RefreshIndicator(
-            color: _brandGreen,
-            onRefresh: () async {
-              await authProvider.refreshProfile();
-              await _fetchExperts();
-            },
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildExecutiveGreenTopSection(
-                    context,
-                    name,
-                    isVip,
-                    balance,
-                    topPadding,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 18,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildSectionHeader(
-                          context,
-                          'Top Featured Experts 🔥',
-                          onSeeAll: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    const SearchExpertsScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        _buildFeaturedExpertsHorizontal(
-                          context,
-                          sortedOnlineExperts,
-                        ),
-                        const SizedBox(height: 24),
-                        _buildSectionHeader(
-                          context,
-                          'Available Online Experts 🟢',
-                          onSeeAll: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    const SearchExpertsScreen(),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        _buildRealtimeExpertList(context, sortedOnlineExperts),
-                        const SizedBox(height: 30),
-                      ],
-                    ),
-                  ),
-                ],
+          Column(
+            children: [
+              _buildExecutiveGreenTopSection(
+                context,
+                name,
+                isVip,
+                balance,
+                topPadding,
               ),
-            ),
+              Expanded(
+                child: RefreshIndicator(
+                  color: _brandGreen,
+                  onRefresh: () async {
+                    await authProvider.refreshProfile();
+                    await _fetchExperts();
+                  },
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 18,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildSectionHeader(
+                            context,
+                            'Top Featured Experts 🔥',
+                            onSeeAll: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const SearchExpertsScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          _buildFeaturedExpertsHorizontal(
+                            context,
+                            sortedOnlineExperts,
+                          ),
+                          const SizedBox(height: 24),
+                          _buildSectionHeader(
+                            context,
+                            'Available Online Experts 🟢',
+                            onSeeAll: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const SearchExpertsScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          _buildRealtimeExpertList(context, sortedOnlineExperts),
+                          const SizedBox(height: 30),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
