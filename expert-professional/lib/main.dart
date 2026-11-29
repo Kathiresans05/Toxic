@@ -62,7 +62,7 @@ class ConnectaXApp extends StatelessWidget {
     print(">>> CONNECTAX_DEBUG: ConnectaXApp.build() called");
     return MaterialApp(
       navigatorKey: appNavigatorKey,
-      title: 'ConnectaX Expert Console',
+      title: 'ToxicFrnd Creator',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
       home: const LauncherScreen(),

@@ -80,7 +80,7 @@ class ConnectaXForegroundService : Service() {
         )
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("ConnectaX Creator: Online & Ready")
+            .setContentTitle("ToxicFrnd Creator: Online & Ready")
             .setContentText("You are online. Incoming customer calls will ring instantly.")
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pendingIntent)

@@ -77,7 +77,7 @@ class NotificationsScreen extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         itemCount: 3,
         itemBuilder: (context, index) {
-          final titles = ['Call Request Accepted', 'Wallet Top-up Successful', 'Welcome to ConnectaX!'];
+          final titles = ['Call Request Accepted', 'Wallet Top-up Successful', 'Welcome to ToxicFrnd!'];
           final subs = ['Your session with Sarah was accepted.', '₹500 has been credited to your balance.', 'Get matching with verified experts today.'];
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
@@ -553,7 +553,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'For legal or privacy queries, contact our support team at support@connectax.app',
+                      'For legal or privacy queries, contact our support team at support@toxicfrnd.app',
                       style: TextStyle(color: isLight ? Colors.grey.shade700 : Colors.grey, fontSize: 12),
                     ),
                   ),

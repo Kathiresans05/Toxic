@@ -78,7 +78,7 @@ class _CustomerRegistrationScreenState extends State<CustomerRegistrationScreen>
               ),
               const SizedBox(height: 10),
               const Text(
-                'Sign up to get started with ConnectaX',
+                'Sign up to get started with ToxicFrnd',
                 style: TextStyle(color: Colors.black87, fontSize: 16),
               ),
               const SizedBox(height: 40),

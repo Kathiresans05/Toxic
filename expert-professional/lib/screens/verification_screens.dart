@@ -159,7 +159,7 @@ class KYCUploadScreen extends StatelessWidget {
             const SizedBox(height: 14),
             _buildUploadCard('Upload PAN Card Copy', Icons.credit_card_rounded, 'PAN document scan'),
             const SizedBox(height: 14),
-            _buildUploadCard('Record Voice Verification Sample', Icons.mic_rounded, '10s Audio saying "I am ready to consult on ExpertApp"', isVoice: true),
+            _buildUploadCard('Record Voice Verification Sample', Icons.mic_rounded, '10s Audio saying "I am ready to consult on ToxicFrnd"', isVoice: true),
             const SizedBox(height: 30),
             SizedBox(
               width: double.infinity,

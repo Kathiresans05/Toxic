@@ -21,7 +21,7 @@ class UserProfileScreen extends StatelessWidget {
     final user = authProvider.user ?? {};
     final String name = (user['name'] != null && (user['name'] as String).trim().isNotEmpty)
         ? user['name']
-        : (user['mobileNumber'] != null ? 'User (${user['mobileNumber']})' : 'ConnectaX User');
+        : (user['mobileNumber'] != null ? 'User (${user['mobileNumber']})' : 'ToxicFrnd User');
     final String mobile = user['mobileNumber'] ?? user['email'] ?? '+91 --';
     final String referralCode = user['referralCode'] ?? 'N/A';
     final String role = user['role'] ?? 'CUSTOMER';
@@ -625,7 +625,7 @@ class UserProfileScreen extends StatelessWidget {
             const Text('👑', style: TextStyle(fontSize: 28)),
             const SizedBox(width: 10),
             Text(
-              isVip ? 'VIP Membership' : 'Join ConnectaX VIP',
+              isVip ? 'VIP Membership' : 'Join ToxicFrnd VIP',
               style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 18),
             ),
           ],
@@ -637,7 +637,7 @@ class UserProfileScreen extends StatelessWidget {
             Text(
               isVip
                   ? 'Your VIP membership is active! Enjoy 10% extra bonus on every wallet recharge.'
-                  : 'Upgrade to ConnectaX VIP for ₹199/month and get:',
+                  : 'Upgrade to ToxicFrnd VIP for ₹199/month and get:',
               style: TextStyle(color: isDark ? Colors.white70 : AppTheme.lightTextSecondary, fontSize: 14),
             ),
             const SizedBox(height: 15),

@@ -112,7 +112,7 @@ class _EasyAuthScreenState extends State<EasyAuthScreen> {
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    'ConnectaX',
+                    'ToxicFrnd',
                     style: TextStyle(
                       color: textColor,
                       fontSize: 22,

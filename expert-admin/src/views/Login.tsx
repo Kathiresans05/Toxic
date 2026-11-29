@@ -45,7 +45,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-600 text-white shadow-md shadow-blue-500/20 mb-4">
             <ShieldCheck className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">ExpertAdmin Console</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">ToxicFrnd Admin Console</h1>
           <p className="text-sm text-slate-500 mt-1">Paid Voice & Video Consultation Platform</p>
         </div>
 

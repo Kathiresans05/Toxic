@@ -94,7 +94,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
             <div>
               <span className="text-sm font-bold text-slate-900 tracking-tight block leading-none">
-                ExpertAdmin
+                ToxicFrnd Admin
               </span>
               <span className="text-[11px] text-slate-400 font-medium">Enterprise Console</span>
             </div>

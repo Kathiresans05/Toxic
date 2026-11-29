@@ -278,7 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: const [
                           Text(
-                            'C',
+                            'T',
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w900,
@@ -287,7 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           Text(
-                            'X',
+                            'F',
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w900,
@@ -309,7 +309,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               Flexible(
                                 child: Text(
-                                  'ConnectaX',
+                                  'ToxicFrnd',
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 20,

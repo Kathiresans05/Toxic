@@ -86,7 +86,7 @@ class _SplashScreenState extends State<SplashScreen> {
                   ),
                   const SizedBox(height: 30),
                   const Text(
-                    'ConnectaX',
+                    'ToxicFrnd',
                     style: TextStyle(
                       fontSize: 42,
                       fontWeight: FontWeight.bold,

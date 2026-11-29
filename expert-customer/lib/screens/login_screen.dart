@@ -289,7 +289,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                                 const SizedBox(height: 6),
                                 const Text(
-                                  'Sign in to your ConnectaX account',
+                                  'Sign in to your ToxicFrnd account',
                                   style: TextStyle(
                                     fontSize: 14.5,
                                     color: _textMuted,
@@ -447,7 +447,7 @@ class _LoginScreenState extends State<LoginScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: const [
                 Text(
-                  'CONNECTAX',
+                  'TOXICFRND',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w900,
@@ -771,7 +771,7 @@ class _LoginScreenState extends State<LoginScreen> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         const Text(
-          'New to ConnectaX? ',
+          'New to ToxicFrnd? ',
           style: TextStyle(
             fontSize: 14,
             color: _textMuted,

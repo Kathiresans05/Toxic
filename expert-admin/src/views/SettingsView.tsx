@@ -59,7 +59,7 @@ export const SettingsView: React.FC = () => {
       <form onSubmit={handleSave} className="bg-white border border-slate-200 rounded-xl p-6 shadow-2xs space-y-6">
         <div className="border-b border-slate-100 pb-4">
           <h2 className="text-base font-bold text-slate-900">Platform Configuration & Compliance</h2>
-          <p className="text-xs text-slate-500 mt-0.5">Global operational defaults for ExpertApp</p>
+          <p className="text-xs text-slate-500 mt-0.5">Global operational defaults for ToxicFrnd</p>
         </div>
 
         <div className="space-y-4">

@@ -1,6 +1,6 @@
 {
-    "name": "expert_customer",
-    "short_name": "expert_customer",
+    "name": "ToxicFrnd",
+    "short_name": "ToxicFrnd",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
