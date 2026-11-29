@@ -882,8 +882,8 @@ class _SearchExpertsScreenState extends State<SearchExpertsScreen> {
                                                         shape: BoxShape.circle,
                                                       ),
                                                       child: Container(
-                                                        width: 64,
-                                                        height: 64,
+                                                        width: 54,
+                                                        height: 54,
                                                         decoration: BoxDecoration(
                                                           gradient: avatar.isEmpty ? _getAvatarGradient(name) : null,
                                                           shape: BoxShape.circle,
@@ -898,7 +898,7 @@ class _SearchExpertsScreenState extends State<SearchExpertsScreen> {
                                                                   style: const TextStyle(
                                                                     color: Colors.white,
                                                                     fontWeight: FontWeight.w900,
-                                                                    fontSize: 22,
+                                                                    fontSize: 19,
                                                                   ),
                                                                 ),
                                                               )
@@ -907,11 +907,11 @@ class _SearchExpertsScreenState extends State<SearchExpertsScreen> {
                                                     ),
                                                   ),
                                                   Positioned(
-                                                    bottom: 2,
-                                                    right: 2,
+                                                    bottom: 1.5,
+                                                    right: 1.5,
                                                     child: Container(
-                                                      width: 14,
-                                                      height: 14,
+                                                      width: 13,
+                                                      height: 13,
                                                       decoration: BoxDecoration(
                                                         color: statusColor,
                                                         shape: BoxShape.circle,

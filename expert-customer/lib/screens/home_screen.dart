@@ -1361,7 +1361,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                               child: CircleAvatar(
-                                radius: 32,
+                                radius: 27,
                                 backgroundColor: const Color(0xFFF1F5F9),
                                 backgroundImage: avatar.isNotEmpty
                                     ? NetworkImage(avatar)
@@ -1378,7 +1378,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             style: const TextStyle(
                                               color: Colors.white,
                                               fontWeight: FontWeight.w900,
-                                              fontSize: 22,
+                                              fontSize: 19,
                                             ),
                                           ),
                                         ),
@@ -1387,11 +1387,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                             Positioned(
-                              right: 2,
-                              bottom: 2,
+                              right: 1.5,
+                              bottom: 1.5,
                               child: Container(
-                                width: 14,
-                                height: 14,
+                                width: 13,
+                                height: 13,
                                 decoration: BoxDecoration(
                                   color: isOnline
                                       ? const Color(0xFF10B981)
