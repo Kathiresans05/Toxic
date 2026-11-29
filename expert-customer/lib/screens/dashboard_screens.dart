@@ -853,134 +853,114 @@ class _SearchExpertsScreenState extends State<SearchExpertsScreen> {
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
                                     children: [
-                                      // Top Row: Avatar + Details
-                                      Row(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                      // Top Row: Avatar + Details + Rating Badge pinned to top-right corner
+                                      Stack(
                                         children: [
-                                          // Compact Avatar with gradient ring
-                                          Stack(
-                                            alignment: Alignment.center,
+                                          Row(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              Container(
-                                                padding: const EdgeInsets.all(2),
-                                                decoration: const BoxDecoration(
-                                                  gradient: LinearGradient(
-                                                    colors: [_brandGreen, _accentGold],
-                                                    begin: Alignment.topLeft,
-                                                    end: Alignment.bottomRight,
-                                                  ),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: Container(
-                                                  padding: const EdgeInsets.all(1.5),
-                                                  decoration: const BoxDecoration(
-                                                    color: Colors.white,
-                                                    shape: BoxShape.circle,
-                                                  ),
-                                                  child: Container(
-                                                    width: 46,
-                                                    height: 46,
-                                                    decoration: BoxDecoration(
-                                                      gradient: avatar.isEmpty ? _getAvatarGradient(name) : null,
+                                              // Avatar with gradient ring
+                                              Stack(
+                                                alignment: Alignment.center,
+                                                children: [
+                                                  Container(
+                                                    padding: const EdgeInsets.all(2),
+                                                    decoration: const BoxDecoration(
+                                                      gradient: LinearGradient(
+                                                        colors: [_brandGreen, _accentGold],
+                                                        begin: Alignment.topLeft,
+                                                        end: Alignment.bottomRight,
+                                                      ),
                                                       shape: BoxShape.circle,
-                                                      image: avatar.isNotEmpty
-                                                          ? DecorationImage(image: NetworkImage(avatar), fit: BoxFit.cover)
-                                                          : null,
                                                     ),
-                                                    child: avatar.isEmpty
-                                                        ? Center(
-                                                            child: Text(
-                                                              name.isNotEmpty ? name[0].toUpperCase() : 'E',
-                                                              style: const TextStyle(
-                                                                color: Colors.white,
-                                                                fontWeight: FontWeight.w900,
-                                                                fontSize: 18,
-                                                              ),
-                                                            ),
-                                                          )
-                                                        : null,
-                                                  ),
-                                                ),
-                                              ),
-                                              Positioned(
-                                                bottom: 1,
-                                                right: 1,
-                                                child: Container(
-                                                  width: 12,
-                                                  height: 12,
-                                                  decoration: BoxDecoration(
-                                                    color: statusColor,
-                                                    shape: BoxShape.circle,
-                                                    border: Border.all(
-                                                      color: Colors.white,
-                                                      width: 2.0,
-                                                    ),
-                                                    boxShadow: [
-                                                      if (isOnline && !isBusy)
-                                                        BoxShadow(
-                                                          color: const Color(0xFF10B981).withValues(alpha: 0.6),
-                                                          blurRadius: 5,
-                                                          spreadRadius: 1,
+                                                    child: Container(
+                                                      padding: const EdgeInsets.all(1.5),
+                                                      decoration: const BoxDecoration(
+                                                        color: Colors.white,
+                                                        shape: BoxShape.circle,
+                                                      ),
+                                                      child: Container(
+                                                        width: 64,
+                                                        height: 64,
+                                                        decoration: BoxDecoration(
+                                                          gradient: avatar.isEmpty ? _getAvatarGradient(name) : null,
+                                                          shape: BoxShape.circle,
+                                                          image: avatar.isNotEmpty
+                                                              ? DecorationImage(image: NetworkImage(avatar), fit: BoxFit.cover)
+                                                              : null,
                                                         ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(width: 12),
-
-                                          // Name & details
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Row(
-                                                  children: [
-                                                    Flexible(
-                                                      child: Text(
-                                                        name,
-                                                        style: const TextStyle(
-                                                          fontSize: 15.5,
-                                                          fontWeight: FontWeight.w800,
-                                                          color: _darkNavy,
-                                                        ),
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
+                                                        child: avatar.isEmpty
+                                                            ? Center(
+                                                                child: Text(
+                                                                  name.isNotEmpty ? name[0].toUpperCase() : 'E',
+                                                                  style: const TextStyle(
+                                                                    color: Colors.white,
+                                                                    fontWeight: FontWeight.w900,
+                                                                    fontSize: 22,
+                                                                  ),
+                                                                ),
+                                                              )
+                                                            : null,
                                                       ),
                                                     ),
-                                                    if (isVerified) ...[
-                                                      const SizedBox(width: 4),
-                                                      const Icon(Icons.verified_rounded, color: _brandGreen, size: 16),
-                                                    ],
-                                                    const Spacer(),
-                                                    // Rating Badge
-                                                    Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                                  ),
+                                                  Positioned(
+                                                    bottom: 2,
+                                                    right: 2,
+                                                    child: Container(
+                                                      width: 14,
+                                                      height: 14,
                                                       decoration: BoxDecoration(
-                                                        color: const Color(0xFFFEF3C7),
-                                                        borderRadius: BorderRadius.circular(6),
-                                                      ),
-                                                      child: Row(
-                                                        mainAxisSize: MainAxisSize.min,
-                                                        children: [
-                                                          const Icon(Icons.star_rounded, color: Color(0xFFD97706), size: 12),
-                                                          const SizedBox(width: 2.5),
-                                                          Text(
-                                                            rating.toStringAsFixed(1),
-                                                            style: const TextStyle(
-                                                              color: Color(0xFF92400E),
-                                                              fontSize: 10.5,
-                                                              fontWeight: FontWeight.w800,
+                                                        color: statusColor,
+                                                        shape: BoxShape.circle,
+                                                        border: Border.all(
+                                                          color: Colors.white,
+                                                          width: 2.0,
+                                                        ),
+                                                        boxShadow: [
+                                                          if (isOnline && !isBusy)
+                                                            BoxShadow(
+                                                              color: const Color(0xFF10B981).withValues(alpha: 0.6),
+                                                              blurRadius: 5,
+                                                              spreadRadius: 1,
                                                             ),
-                                                          ),
                                                         ],
                                                       ),
                                                     ),
-                                                  ],
-                                                ),
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(width: 12),
+
+                                              // Name & details
+                                              Expanded(
+                                                child: Padding(
+                                                  padding: const EdgeInsets.only(right: 54),
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Row(
+                                                        children: [
+                                                          Flexible(
+                                                            child: Text(
+                                                              name,
+                                                              style: const TextStyle(
+                                                                fontSize: 15.5,
+                                                                fontWeight: FontWeight.w800,
+                                                                color: _darkNavy,
+                                                              ),
+                                                              maxLines: 1,
+                                                              overflow: TextOverflow.ellipsis,
+                                                            ),
+                                                          ),
+                                                          if (isVerified) ...[
+                                                            const SizedBox(width: 4),
+                                                            const Icon(Icons.verified_rounded, color: _brandGreen, size: 16),
+                                                          ],
+                                                        ],
+                                                      ),
                                                 const SizedBox(height: 2),
                                                 Text(
                                                   headline,
@@ -1062,6 +1042,36 @@ class _SearchExpertsScreenState extends State<SearchExpertsScreen> {
                                                   ],
                                                 ),
                                               ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          // Rating Badge pinned to top-right corner
+                                          Positioned(
+                                            top: 0,
+                                            right: 0,
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFFEF3C7),
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(Icons.star_rounded, color: Color(0xFFD97706), size: 12),
+                                                  const SizedBox(width: 2.5),
+                                                  Text(
+                                                    rating.toStringAsFixed(1),
+                                                    style: const TextStyle(
+                                                      color: Color(0xFF92400E),
+                                                      fontSize: 10.5,
+                                                      fontWeight: FontWeight.w800,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -1246,10 +1256,10 @@ class _SearchExpertsScreenState extends State<SearchExpertsScreen> {
                                                       fontWeight: FontWeight.w800,
                                                     ),
                                                   ),
-                                                ],
+                                                  ],
+                                                ),
                                               ),
                                             ),
-                                          ),
                                         ],
                                       ),
                                     ],
