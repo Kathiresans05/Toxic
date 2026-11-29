@@ -1762,7 +1762,10 @@ class ProfileTabView extends StatelessWidget {
             '')
         .toString();
     final String firstLetter = name.isNotEmpty ? name[0].toUpperCase() : 'E';
-    final String experienceYears = user['experienceYears']?.toString() ?? '1+';
+    final String totalCalls =
+        (user['totalConsultations'] ?? user['totalCalls'] ?? '0').toString();
+    final String ratingVal =
+        (user['ratingAverage'] ?? user['rating'] ?? '5.0').toString();
     String languages = 'Tamil, English';
     if (user['languages'] is List && (user['languages'] as List).isNotEmpty) {
       languages = (user['languages'] as List).join(', ');
@@ -1902,7 +1905,7 @@ class ProfileTabView extends StatelessWidget {
           ),
           const SizedBox(height: 28),
 
-          // Key metrics row (Years Exp, Happy Clients, Response Rate)
+          // Key metrics row (Total Calls, Rating, Response Rate)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 16),
             decoration: BoxDecoration(
@@ -1913,10 +1916,10 @@ class ProfileTabView extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: _buildMetricCol('$experienceYears Yrs', 'Experience'),
+                  child: _buildMetricCol(totalCalls, 'Total Calls'),
                 ),
                 Container(height: 30, width: 1, color: Colors.white12),
-                Expanded(child: _buildMetricCol('5.0 ★', 'Rating')),
+                Expanded(child: _buildMetricCol('$ratingVal ★', 'Rating')),
                 Container(height: 30, width: 1, color: Colors.white12),
                 Expanded(child: _buildMetricCol('100%', 'Response Rate')),
               ],
