@@ -1684,8 +1684,9 @@ Future<void> showCreatorAvatarUploadSheet(
       ),
     );
 
+    final bytes = await picked.readAsBytes();
     final Map<String, dynamic> uploadResult =
-        await ApiService().uploadAvatar(picked.path);
+        await ApiService().uploadAvatar(bytes, filename: picked.name);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
 

@@ -54,12 +54,15 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>> uploadAvatar(String filePath) async {
+  Future<Map<String, dynamic>> uploadAvatar(
+    List<int> bytes, {
+    String filename = 'avatar.jpg',
+  }) async {
     try {
       final formData = FormData.fromMap({
-        'file': await MultipartFile.fromFile(
-          filePath,
-          filename: 'avatar.jpg',
+        'file': MultipartFile.fromBytes(
+          bytes,
+          filename: filename,
         ),
       });
       final response = await _dio.post(
