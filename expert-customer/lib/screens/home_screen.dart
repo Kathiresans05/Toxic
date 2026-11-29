@@ -1338,213 +1338,223 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Top section: Avatar, Info, and Star Rating Badge
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                // Top section: Avatar, Info, and Star Rating Badge pinned to top-right corner
+                Stack(
                   children: [
-                    // Dual-ring Avatar with Online Dot
-                    Stack(
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(2.0),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isOnline
-                                  ? const Color(0xFF10B981).withValues(alpha: 0.6)
-                                  : Colors.grey.shade300,
-                              width: 1.8,
+                        // Dual-ring Avatar with Online Dot
+                        Stack(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(2.0),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isOnline
+                                      ? const Color(0xFF10B981).withValues(alpha: 0.6)
+                                      : Colors.grey.shade300,
+                                  width: 1.8,
+                                ),
+                              ),
+                              child: CircleAvatar(
+                                radius: 32,
+                                backgroundColor: const Color(0xFFF1F5F9),
+                                backgroundImage: avatar.isNotEmpty
+                                    ? NetworkImage(avatar)
+                                    : null,
+                                child: avatar.isEmpty
+                                    ? Container(
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: _getAvatarGradient(name),
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            name.isNotEmpty ? name[0].toUpperCase() : 'E',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w900,
+                                              fontSize: 22,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : null,
+                              ),
                             ),
-                          ),
-                          child: CircleAvatar(
-                            radius: 32,
-                            backgroundColor: const Color(0xFFF1F5F9),
-                            backgroundImage: avatar.isNotEmpty
-                                ? NetworkImage(avatar)
-                                : null,
-                            child: avatar.isEmpty
-                                ? Container(
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: _getAvatarGradient(name),
-                                    ),
-                                    child: Center(
+                            Positioned(
+                              right: 2,
+                              bottom: 2,
+                              child: Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: isOnline
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFF94A3B8),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2.0,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(width: 10),
+                        // Creator Name, Headline & Tags
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 54),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
                                       child: Text(
-                                        name.isNotEmpty ? name[0].toUpperCase() : 'E',
+                                        name,
                                         style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 22,
+                                          color: Color(0xFF0F172A),
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 15.5,
+                                          letterSpacing: -0.2,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (isElite) ...[
+                                      const SizedBox(width: 4),
+                                      const Text('👑', style: TextStyle(fontSize: 11)),
+                                    ] else if (isVerified) ...[
+                                      const SizedBox(width: 4),
+                                      const Icon(
+                                        Icons.verified_rounded,
+                                        color: _brandGreen,
+                                        size: 14,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 1.5),
+                                Text(
+                                  headline,
+                                  style: const TextStyle(
+                                    color: Color(0xFF64748B),
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4.5),
+                                Row(
+                                  children: [
+                                    // Online status pill
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isOnline
+                                            ? const Color(0xFFD1FAE5)
+                                            : const Color(0xFFF1F5F9),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          CircleAvatar(
+                                            radius: 2.5,
+                                            backgroundColor: isOnline
+                                                ? const Color(0xFF10B981)
+                                                : const Color(0xFF94A3B8),
+                                          ),
+                                          const SizedBox(width: 3.5),
+                                          Text(
+                                            isOnline ? 'Online' : 'Offline',
+                                            style: TextStyle(
+                                              color: isOnline
+                                                  ? const Color(0xFF059669)
+                                                  : const Color(0xFF64748B),
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    // Languages pill
+                                    Flexible(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFEF3C7).withValues(alpha: 0.65),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          languages,
+                                          style: const TextStyle(
+                                            color: Color(0xFF475569),
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
                                     ),
-                                  )
-                                : null,
-                          ),
-                        ),
-                        Positioned(
-                          right: 2,
-                          bottom: 2,
-                          child: Container(
-                            width: 14,
-                            height: 14,
-                            decoration: BoxDecoration(
-                              color: isOnline
-                                  ? const Color(0xFF10B981)
-                                  : const Color(0xFF94A3B8),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white,
-                                width: 2.0,
-                              ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(width: 10),
-                    // Creator Name, Headline & Tags
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  name,
-                                  style: const TextStyle(
-                                    color: Color(0xFF0F172A),
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15.5,
-                                    letterSpacing: -0.2,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (isElite) ...[
-                                const SizedBox(width: 4),
-                                const Text('👑', style: TextStyle(fontSize: 11)),
-                              ] else if (isVerified) ...[
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.verified_rounded,
-                                  color: _brandGreen,
-                                  size: 14,
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 1.5),
-                          Text(
-                            headline,
-                            style: const TextStyle(
-                              color: Color(0xFF64748B),
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
+                    // Rating Pill Badge pinned to far Top-Right Corner
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6.5,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star_rounded,
+                              color: Color(0xFFD97706),
+                              size: 13,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4.5),
-                          Row(
-                            children: [
-                              // Online status pill
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isOnline
-                                      ? const Color(0xFFD1FAE5)
-                                      : const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 2.5,
-                                      backgroundColor: isOnline
-                                          ? const Color(0xFF10B981)
-                                          : const Color(0xFF94A3B8),
-                                    ),
-                                    const SizedBox(width: 3.5),
-                                    Text(
-                                      isOnline ? 'Online' : 'Offline',
-                                      style: TextStyle(
-                                        color: isOnline
-                                            ? const Color(0xFF059669)
-                                            : const Color(0xFF64748B),
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                            const SizedBox(width: 2.5),
+                            Text(
+                              rating.toStringAsFixed(1),
+                              style: const TextStyle(
+                                color: Color(0xFF92400E),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
                               ),
-                              const SizedBox(width: 5),
-                              // Languages pill
-                              Flexible(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFEF3C7).withValues(alpha: 0.65),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    languages,
-                                    style: const TextStyle(
-                                      color: Color(0xFF475569),
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    // Rating Pill Badge (Top Right)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6.5,
-                        vertical: 2.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEF3C7),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.star_rounded,
-                            color: Color(0xFFD97706),
-                            size: 13,
-                          ),
-                          const SizedBox(width: 2.5),
-                          Text(
-                            rating.toStringAsFixed(1),
-                            style: const TextStyle(
-                              color: Color(0xFF92400E),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w900,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
