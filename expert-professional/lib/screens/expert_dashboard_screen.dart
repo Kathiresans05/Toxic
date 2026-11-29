@@ -1684,12 +1684,15 @@ Future<void> showCreatorAvatarUploadSheet(
       ),
     );
 
-    final String? uploadedUrl = await ApiService().uploadAvatar(picked.path);
+    final Map<String, dynamic> uploadResult =
+        await ApiService().uploadAvatar(picked.path);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
+    final String? uploadedUrl = uploadResult['avatarUrl']?.toString();
     if (uploadedUrl != null && uploadedUrl.isNotEmpty) {
-      Provider.of<AuthProvider>(context, listen: false).updateAvatarUrl(uploadedUrl);
+      Provider.of<AuthProvider>(context, listen: false)
+          .updateAvatarUrl(uploadedUrl);
       onUploaded?.call(uploadedUrl);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1698,10 +1701,12 @@ Future<void> showCreatorAvatarUploadSheet(
         ),
       );
     } else {
+      final errMsg =
+          uploadResult['error']?.toString() ?? 'Upload failed. Please try again.';
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Upload failed. Please try again.'),
-          backgroundColor: Color(0xFFD32F2F),
+        SnackBar(
+          content: Text('Upload failed: $errMsg'),
+          backgroundColor: const Color(0xFFD32F2F),
         ),
       );
     }

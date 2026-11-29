@@ -8,7 +8,7 @@ class ApiService {
       baseUrl: AppConstants.baseUrl,
       connectTimeout: const Duration(seconds: 60),
       receiveTimeout: const Duration(seconds: 60),
-      headers: {'Content-Type': 'application/json'},
+      contentType: Headers.jsonContentType,
     ),
   );
 
@@ -54,7 +54,7 @@ class ApiService {
     }
   }
 
-  Future<String?> uploadAvatar(String filePath) async {
+  Future<Map<String, dynamic>> uploadAvatar(String filePath) async {
     try {
       final formData = FormData.fromMap({
         'file': await MultipartFile.fromFile(
@@ -65,15 +65,24 @@ class ApiService {
       final response = await _dio.post(
         '/experts/avatar',
         data: formData,
-        options: Options(contentType: 'multipart/form-data'),
+        options: Options(contentType: Headers.multipartFormDataContentType),
       );
       if (response.data is Map) {
-        return response.data['avatarUrl']?.toString();
+        return {
+          'avatarUrl': response.data['avatarUrl']?.toString(),
+          'error': response.data['error']?.toString(),
+        };
       }
-      return null;
+      return {'error': 'Unexpected server response'};
+    } on DioException catch (e) {
+      final msg = e.response?.data is Map
+          ? (e.response?.data['error'] ?? e.response?.data['message'] ?? e.message)
+          : (e.response?.statusCode != null ? 'HTTP ${e.response?.statusCode}' : e.message);
+      print('Upload Avatar DioError: $msg');
+      return {'error': msg?.toString() ?? 'Network error'};
     } catch (e) {
       print('Upload Avatar Error: $e');
-      return null;
+      return {'error': e.toString()};
     }
   }
 

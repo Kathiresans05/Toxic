@@ -66,6 +66,7 @@ public class StorageService {
                         ))
                         .serviceConfiguration(S3Configuration.builder()
                                 .pathStyleAccessEnabled(true)
+                                .chunkedEncodingEnabled(false)
                                 .build())
                         .build();
                 log.info("Cloudflare R2 S3Client initialized for bucket: {}", bucketName);
