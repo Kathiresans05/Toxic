@@ -211,28 +211,58 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>?> requestPayoutWithdrawal(
+  Future<Map<String, dynamic>> requestPayoutWithdrawal(
     double amount,
     Map<String, dynamic> methodDetails,
   ) async {
     try {
       final String method = methodDetails['method'] ?? 'UPI';
+      final String upiId = (methodDetails['upiId'] ?? '').toString().trim();
+      final String accNum = (methodDetails['accountNumber'] ?? '').toString().trim();
+      final String ifsc = (methodDetails['ifsc'] ?? '').toString().trim();
+      final String bankName = (methodDetails['bankName'] ?? '').toString().trim();
+      final String holder = (methodDetails['accountHolder'] ?? '').toString().trim();
       final String accountDetails = method == 'UPI'
-          ? (methodDetails['upiId'] ?? 'UPI ID')
-          : 'A/C: ${methodDetails['accountNumber'] ?? ''}, Bank: ${methodDetails['bankName'] ?? ''}';
+          ? upiId
+          : 'A/C: $accNum, IFSC: $ifsc, Bank: $bankName ($holder)';
 
       final response = await _dio.post(
         '/users/payout-request',
         data: {
           'amount': amount,
           'payoutMethod': method,
+          'upiId': method == 'UPI' ? upiId : null,
+          'accountNumber': method == 'Bank' ? accNum : null,
+          'ifsc': method == 'Bank' ? ifsc : null,
           'accountDetails': accountDetails,
         },
       );
-      return response.data;
+      if (response.data is Map) {
+        return Map<String, dynamic>.from(response.data);
+      }
+      return {'success': true};
+    } on DioException catch (e) {
+      final msg = e.response?.data is Map
+          ? (e.response?.data['error'] ?? e.response?.data['message'] ?? e.message)
+          : (e.message ?? 'Network error');
+      print('Request Payout DioError: $msg');
+      return {'success': false, 'error': msg.toString()};
     } catch (e) {
       print('Request Payout Error: $e');
-      return null;
+      return {'success': false, 'error': e.toString()};
+    }
+  }
+
+  Future<List<dynamic>> getMyPayoutHistory() async {
+    try {
+      final response = await _dio.get('/users/payouts');
+      if (response.data is List) {
+        return response.data as List<dynamic>;
+      }
+      return [];
+    } catch (e) {
+      print('Get Payout History Error: $e');
+      return [];
     }
   }
 

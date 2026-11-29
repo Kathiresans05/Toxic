@@ -187,8 +187,8 @@ public class UserController {
         }
 
         double amtDouble = ((Number) body.getOrDefault("amount", 0.0)).doubleValue();
-        if (amtDouble < 1.0) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Withdrawal amount must be at least ₹1"));
+        if (amtDouble < 500.0) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Minimum withdrawal amount is ₹500"));
         }
 
         BigDecimal requestedAmount = BigDecimal.valueOf(amtDouble);
@@ -196,10 +196,29 @@ public class UserController {
 
         if (currentBalance.compareTo(requestedAmount) < 0) {
             return ResponseEntity.badRequest().body(Map.of(
-                    "error", "Insufficient earnings balance in wallet",
+                    "error", "Insufficient balance. Available balance is ₹" + currentBalance,
                     "availableBalance", currentBalance,
                     "requestedAmount", requestedAmount
             ));
+        }
+
+        String upiId = body.get("upiId") != null ? body.get("upiId").toString().trim() : null;
+        String bankAccountNumber = body.get("accountNumber") != null ? body.get("accountNumber").toString().trim() : null;
+        String bankIfsc = body.get("ifsc") != null ? body.get("ifsc").toString().trim() : null;
+        String accountDetails = body.get("accountDetails") != null ? body.get("accountDetails").toString().trim() : null;
+        String payoutMethod = body.get("payoutMethod") != null ? body.get("payoutMethod").toString().trim() : "";
+
+        boolean hasUpi = (upiId != null && !upiId.isBlank()) || (accountDetails != null && accountDetails.contains("@"));
+        boolean hasBank = (bankAccountNumber != null && !bankAccountNumber.isBlank()) || (accountDetails != null && !accountDetails.isBlank() && !accountDetails.contains("@"));
+
+        if ("UPI".equalsIgnoreCase(payoutMethod) && !hasUpi) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Please enter a valid UPI ID"));
+        }
+        if ("Bank".equalsIgnoreCase(payoutMethod) && !hasBank) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Please enter valid Bank Account details"));
+        }
+        if (!hasUpi && !hasBank) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Bank Account or UPI details are required"));
         }
 
         // Atomic deduction from creator wallet
@@ -214,11 +233,6 @@ public class UserController {
         payout.setCurrency("INR");
         payout.setStatus("REQUESTED");
 
-        String upiId = (String) body.get("upiId");
-        String bankAccountNumber = (String) body.get("accountNumber");
-        String bankIfsc = (String) body.get("ifsc");
-        String accountDetails = (String) body.get("accountDetails");
-
         if (upiId != null && !upiId.isBlank()) {
             payout.setUpiId(upiId);
         } else if (accountDetails != null && accountDetails.contains("@")) {
@@ -228,12 +242,11 @@ public class UserController {
         if (bankAccountNumber != null && !bankAccountNumber.isBlank()) {
             payout.setBankAccountNumber(bankAccountNumber);
             payout.setBankIfsc(bankIfsc);
-        } else if (accountDetails != null && !accountDetails.contains("@")) {
+        } else if (accountDetails != null && !accountDetails.isBlank() && !accountDetails.contains("@")) {
             payout.setBankAccountNumber(accountDetails);
         }
 
         payoutRequestRepository.save(payout);
-
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "message", "Payout withdrawal request submitted successfully",
@@ -242,5 +255,49 @@ public class UserController {
                 "newBalance", newBalance,
                 "status", "REQUESTED"
         ));
+    }
+
+    @GetMapping("/payouts")
+    @Operation(summary = "Get current creator's real withdrawal request history")
+    public ResponseEntity<?> getMyPayouts() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+
+        Optional<User> userOpt = Optional.empty();
+        if (auth.getPrincipal() instanceof UserPrincipal up) {
+            userOpt = userRepository.findById(up.getId());
+        } else {
+            userOpt = userRepository.findByEmail(auth.getName());
+            if (userOpt.isEmpty()) {
+                userOpt = userRepository.findByPhoneNumber(auth.getName());
+            }
+        }
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        ExpertProfile expert = expertProfileRepository.findByUserId(userOpt.get().getId()).orElse(null);
+        if (expert == null) {
+            return ResponseEntity.ok(List.of());
+        }
+
+        List<PayoutRequest> list = payoutRequestRepository.findByExpertIdOrderByCreatedAtDesc(expert.getId());
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (PayoutRequest p : list) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", p.getId());
+            item.put("amount", p.getAmount());
+            item.put("currency", p.getCurrency());
+            item.put("status", p.getStatus());
+            item.put("bankAccountNumber", p.getBankAccountNumber());
+            item.put("bankIfsc", p.getBankIfsc());
+            item.put("upiId", p.getUpiId());
+            item.put("transactionReference", p.getTransactionReference());
+            item.put("createdAt", p.getCreatedAt());
+            item.put("processedAt", p.getProcessedAt());
+            result.add(item);
+        }
+        return ResponseEntity.ok(result);
     }
 }

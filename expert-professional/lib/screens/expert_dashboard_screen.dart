@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:expert_professional/providers/auth_provider.dart';
 import 'package:expert_professional/services/api_service.dart';
 import 'package:expert_professional/services/socket_service.dart';
@@ -3650,9 +3651,272 @@ class WithdrawScreen extends StatefulWidget {
 
 class _WithdrawScreenState extends State<WithdrawScreen> {
   String _selectedMethod = 'Bank'; // 'Bank' or 'UPI'
-  final TextEditingController _amountController = TextEditingController(
-    text: '2500',
-  );
+  final TextEditingController _amountController = TextEditingController();
+
+  // Saved Bank & UPI details (persisted in SharedPreferences, zero mock data)
+  String _bankHolder = '';
+  String _bankName = '';
+  String _bankAccount = '';
+  String _bankIfsc = '';
+  String _upiId = '';
+
+  bool _isSubmitting = false;
+  bool _isLoadingHistory = true;
+  List<dynamic> _payoutHistory = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedMethods();
+    _fetchPayoutHistory();
+  }
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSavedMethods() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _bankHolder = prefs.getString('payout_bank_holder') ?? '';
+      _bankName = prefs.getString('payout_bank_name') ?? '';
+      _bankAccount = prefs.getString('payout_bank_account') ?? '';
+      _bankIfsc = prefs.getString('payout_bank_ifsc') ?? '';
+      _upiId = prefs.getString('payout_upi_id') ?? '';
+    });
+  }
+
+  Future<void> _fetchPayoutHistory() async {
+    final list = await ApiService().getMyPayoutHistory();
+    if (mounted) {
+      setState(() {
+        _payoutHistory = list;
+        _isLoadingHistory = false;
+      });
+    }
+  }
+
+  bool get _hasBankDetails =>
+      _bankAccount.isNotEmpty && _bankIfsc.isNotEmpty && _bankName.isNotEmpty;
+
+  bool get _hasUpiDetails => _upiId.isNotEmpty && _upiId.contains('@');
+
+  String get _maskedBankSubtitle {
+    if (!_hasBankDetails) return 'Tap to add Bank Account details';
+    final last4 = _bankAccount.length > 4
+        ? _bankAccount.substring(_bankAccount.length - 4)
+        : _bankAccount;
+    return '$_bankName •••• $last4';
+  }
+
+  Future<void> _openBankDetailsSheet() async {
+    final holderCtrl = TextEditingController(text: _bankHolder);
+    final bankCtrl = TextEditingController(text: _bankName);
+    final accCtrl = TextEditingController(text: _bankAccount);
+    final ifscCtrl = TextEditingController(text: _bankIfsc);
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: ExpertColors.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Bank Account Details',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _buildSheetField(holderCtrl, 'Account Holder Name'),
+              const SizedBox(height: 12),
+              _buildSheetField(bankCtrl, 'Bank Name (e.g. HDFC / SBI / ICICI)'),
+              const SizedBox(height: 12),
+              _buildSheetField(
+                accCtrl,
+                'Account Number',
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 12),
+              _buildSheetField(ifscCtrl, 'IFSC Code (e.g. HDFC0001234)'),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: () async {
+                    final h = holderCtrl.text.trim();
+                    final b = bankCtrl.text.trim();
+                    final a = accCtrl.text.trim();
+                    final i = ifscCtrl.text.trim().toUpperCase();
+                    if (h.isEmpty || b.isEmpty || a.length < 6 || i.length < 4) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(
+                          content: Text('Please fill all valid Bank details'),
+                          backgroundColor: Color(0xFFD32F2F),
+                        ),
+                      );
+                      return;
+                    }
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setString('payout_bank_holder', h);
+                    await prefs.setString('payout_bank_name', b);
+                    await prefs.setString('payout_bank_account', a);
+                    await prefs.setString('payout_bank_ifsc', i);
+                    if (mounted) {
+                      setState(() {
+                        _bankHolder = h;
+                        _bankName = b;
+                        _bankAccount = a;
+                        _bankIfsc = i;
+                        _selectedMethod = 'Bank';
+                      });
+                    }
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: ExpertColors.primaryYellow,
+                    foregroundColor: Colors.black,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Save Bank Details',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openUpiDetailsSheet() async {
+    final upiCtrl = TextEditingController(text: _upiId);
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: ExpertColors.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'UPI ID Details',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            _buildSheetField(upiCtrl, 'Enter UPI ID (e.g. name@okicici)'),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton(
+                onPressed: () async {
+                  final u = upiCtrl.text.trim();
+                  if (u.isEmpty || !u.contains('@')) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(
+                        content: Text('Please enter a valid UPI ID (must contain @)'),
+                        backgroundColor: Color(0xFFD32F2F),
+                      ),
+                    );
+                    return;
+                  }
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setString('payout_upi_id', u);
+                  if (mounted) {
+                    setState(() {
+                      _upiId = u;
+                      _selectedMethod = 'UPI';
+                    });
+                  }
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: ExpertColors.primaryYellow,
+                  foregroundColor: Colors.black,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text(
+                  'Save UPI ID',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSheetField(
+    TextEditingController controller,
+    String hint, {
+    TextInputType keyboardType = TextInputType.text,
+  }) {
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      style: const TextStyle(color: Colors.white, fontSize: 14),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: ExpertColors.textMuted, fontSize: 13),
+        filled: true,
+        fillColor: ExpertColors.background,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: ExpertColors.borderColor),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: ExpertColors.borderColor),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: ExpertColors.primaryYellow),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -3822,6 +4086,9 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                   setState(() {
                     _selectedMethod = 'Bank';
                   });
+                  if (!_hasBankDetails) {
+                    _openBankDetailsSheet();
+                  }
                 },
                 child: Container(
                   padding: const EdgeInsets.all(16),
@@ -3854,11 +4121,11 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                         ),
                       ),
                       const SizedBox(width: 16),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            const Text(
                               'Bank Transfer',
                               style: TextStyle(
                                 color: Colors.white,
@@ -3866,17 +4133,31 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            SizedBox(height: 4),
+                            const SizedBox(height: 4),
                             Text(
-                              'HDFC Bank •••• 3456',
+                              _maskedBankSubtitle,
                               style: TextStyle(
-                                color: ExpertColors.textMuted,
+                                color: _hasBankDetails
+                                    ? ExpertColors.textMuted
+                                    : ExpertColors.primaryYellow,
                                 fontSize: 12,
                               ),
                             ),
                           ],
                         ),
                       ),
+                      TextButton(
+                        onPressed: _openBankDetailsSheet,
+                        child: Text(
+                          _hasBankDetails ? 'Edit' : 'Add',
+                          style: const TextStyle(
+                            color: ExpertColors.primaryYellow,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
                       Container(
                         width: 20,
                         height: 20,
@@ -3914,6 +4195,9 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                   setState(() {
                     _selectedMethod = 'UPI';
                   });
+                  if (!_hasUpiDetails) {
+                    _openUpiDetailsSheet();
+                  }
                 },
                 child: Container(
                   padding: const EdgeInsets.all(16),
@@ -3946,11 +4230,11 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                         ),
                       ),
                       const SizedBox(width: 16),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            const Text(
                               'UPI',
                               style: TextStyle(
                                 color: Colors.white,
@@ -3958,17 +4242,31 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            SizedBox(height: 4),
+                            const SizedBox(height: 4),
                             Text(
-                              'ancy@yblupi',
+                              _hasUpiDetails ? _upiId : 'Tap to add UPI ID',
                               style: TextStyle(
-                                color: ExpertColors.textMuted,
+                                color: _hasUpiDetails
+                                    ? ExpertColors.textMuted
+                                    : ExpertColors.primaryYellow,
                                 fontSize: 12,
                               ),
                             ),
                           ],
                         ),
                       ),
+                      TextButton(
+                        onPressed: _openUpiDetailsSheet,
+                        child: Text(
+                          _hasUpiDetails ? 'Edit' : 'Add',
+                          style: const TextStyle(
+                            color: ExpertColors.primaryYellow,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
                       Container(
                         width: 20,
                         height: 20,
@@ -3998,7 +4296,42 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 14),
+
+              // Processing Time Info Banner
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: ExpertColors.primaryYellow.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: ExpertColors.primaryYellow.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.schedule_rounded,
+                      color: ExpertColors.primaryYellow,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _selectedMethod == 'Bank'
+                            ? 'Bank Transfer: Amount will be credited within 24–48 hours after Admin approval.'
+                            : 'UPI Transfer: Amount will be credited within 24 hours after Admin approval.',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
 
               // Enter Amount section
               const Text(
@@ -4040,6 +4373,8 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                         ),
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
+                          hintText: '500',
+                          hintStyle: TextStyle(color: ExpertColors.textMuted),
                           border: InputBorder.none,
                         ),
                       ),
@@ -4047,42 +4382,108 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 36),
+              const SizedBox(height: 32),
 
               // Withdraw Now Button
               SizedBox(
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: () async {
-                    final double amt =
-                        double.tryParse(_amountController.text) ?? 0.0;
-                    if (amt < 500) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Minimum withdrawal amount is ₹500'),
-                        ),
-                      );
-                      return;
-                    }
-                    await ApiService().requestPayoutWithdrawal(amt, {
-                      'method': _selectedMethod,
-                    });
-                    if (mounted) {
-                      Provider.of<AuthProvider>(
-                        context,
-                        listen: false,
-                      ).refreshProfile();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            '🎉 Withdrawal request of ₹${amt.toStringAsFixed(2)} submitted successfully!',
-                          ),
-                        ),
-                      );
-                      Navigator.pop(context);
-                    }
-                  },
+                  onPressed: _isSubmitting
+                      ? null
+                      : () async {
+                          final double amt =
+                              double.tryParse(_amountController.text.trim()) ??
+                                  0.0;
+                          if (_selectedMethod == 'Bank' && !_hasBankDetails) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Please add your Bank Account details first',
+                                ),
+                                backgroundColor: Color(0xFFD32F2F),
+                              ),
+                            );
+                            _openBankDetailsSheet();
+                            return;
+                          }
+                          if (_selectedMethod == 'UPI' && !_hasUpiDetails) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Please add your UPI ID first'),
+                                backgroundColor: Color(0xFFD32F2F),
+                              ),
+                            );
+                            _openUpiDetailsSheet();
+                            return;
+                          }
+                          if (amt < 500) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Minimum withdrawal amount is ₹500',
+                                ),
+                                backgroundColor: Color(0xFFD32F2F),
+                              ),
+                            );
+                            return;
+                          }
+                          if (amt > walletBalance) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Insufficient balance! Available balance is ₹${walletBalance.toStringAsFixed(2)}',
+                                ),
+                                backgroundColor: const Color(0xFFD32F2F),
+                              ),
+                            );
+                            return;
+                          }
+
+                          setState(() => _isSubmitting = true);
+                          final res = await ApiService().requestPayoutWithdrawal(
+                            amt,
+                            {
+                              'method': _selectedMethod,
+                              'accountHolder': _bankHolder,
+                              'bankName': _bankName,
+                              'accountNumber': _bankAccount,
+                              'ifsc': _bankIfsc,
+                              'upiId': _upiId,
+                            },
+                          );
+                          if (!mounted) return;
+                          setState(() => _isSubmitting = false);
+
+                          if (res['success'] == true) {
+                            _amountController.clear();
+                            Provider.of<AuthProvider>(
+                              context,
+                              listen: false,
+                            ).refreshProfile();
+                            _fetchPayoutHistory();
+                            final eta = _selectedMethod == 'Bank'
+                                ? '24–48 hours'
+                                : '24 hours';
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Withdrawal request of ₹${amt.toStringAsFixed(0)} sent to Admin! Will be credited within $eta.',
+                                ),
+                                backgroundColor: const Color(0xFF2E7D32),
+                              ),
+                            );
+                          } else {
+                            final err = res['error']?.toString() ??
+                                'Withdrawal request failed';
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(err),
+                                backgroundColor: const Color(0xFFD32F2F),
+                              ),
+                            );
+                          }
+                        },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: ExpertColors.primaryYellow,
                     foregroundColor: Colors.black,
@@ -4090,10 +4491,22 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                       borderRadius: BorderRadius.circular(30),
                     ),
                   ),
-                  child: const Text(
-                    'Withdraw Now',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.black,
+                          ),
+                        )
+                      : const Text(
+                          'Withdraw Now',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
               const SizedBox(height: 28),
@@ -4111,9 +4524,9 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                     ),
                   ),
                   GestureDetector(
-                    onTap: () {},
+                    onTap: _fetchPayoutHistory,
                     child: const Text(
-                      'View All',
+                      'Refresh',
                       style: TextStyle(
                         color: ExpertColors.primaryYellow,
                         fontSize: 14,
@@ -4125,49 +4538,107 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Mock history item
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: ExpertColors.cardBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: ExpertColors.borderColor),
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Withdrawn to HDFC Bank',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          '18 July, 11:20 AM • Success',
-                          style: TextStyle(
-                            color: ExpertColors.textMuted,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
+              // Real Withdrawal History List
+              if (_isLoadingHistory)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: CircularProgressIndicator(
+                      color: ExpertColors.primaryYellow,
                     ),
-                    Text(
-                      '₹ 5,000',
+                  ),
+                )
+              else if (_payoutHistory.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: ExpertColors.cardBg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: ExpertColors.borderColor),
+                  ),
+                  child: const Center(
+                    child: Text(
+                      'No withdrawal requests yet',
                       style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                        color: ExpertColors.textMuted,
+                        fontSize: 14,
                       ),
                     ),
-                  ],
+                  ),
+                )
+              else
+                Column(
+                  children: _payoutHistory.map((item) {
+                    final double amt =
+                        double.tryParse(item['amount']?.toString() ?? '0') ??
+                            0.0;
+                    final String status =
+                        (item['status'] ?? 'REQUESTED').toString().toUpperCase();
+                    final String? upi = item['upiId']?.toString();
+                    final String? bank = item['bankAccountNumber']?.toString();
+                    final String dest = (upi != null && upi.isNotEmpty)
+                        ? 'UPI ($upi)'
+                        : (bank != null && bank.isNotEmpty)
+                            ? 'Bank (•••• ${bank.length > 4 ? bank.substring(bank.length - 4) : bank})'
+                            : 'Withdrawal';
+                    final Color statusColor = status == 'COMPLETED'
+                        ? Colors.greenAccent
+                        : status == 'REJECTED'
+                            ? Colors.redAccent
+                            : ExpertColors.primaryYellow;
+                    final String statusLabel = status == 'REQUESTED'
+                        ? 'Pending Admin Approval'
+                        : status;
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: ExpertColors.cardBg,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: ExpertColors.borderColor),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  dest,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  statusLabel,
+                                  style: TextStyle(
+                                    color: statusColor,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '₹ ${amt.toStringAsFixed(0)}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
                 ),
-              ),
               const SizedBox(height: 20),
             ],
           ),
