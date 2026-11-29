@@ -791,7 +791,7 @@ class _SearchExpertsScreenState extends State<SearchExpertsScreen> {
                         )
                       : ListView.builder(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           itemCount: filtered.length,
                           itemBuilder: (context, index) {
                           final expert = filtered[index];
@@ -821,7 +821,7 @@ class _SearchExpertsScreenState extends State<SearchExpertsScreen> {
                           final statusText = !isOnline ? 'Offline' : (isBusy ? 'Busy' : 'Online');
 
                           return Container(
-                            margin: const EdgeInsets.only(bottom: 12),
+                            margin: const EdgeInsets.only(bottom: 7),
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(22),

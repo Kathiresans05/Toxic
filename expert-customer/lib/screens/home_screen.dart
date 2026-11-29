@@ -156,8 +156,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: EdgeInsets.zero,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 18,
+                        horizontal: 10,
+                        vertical: 14,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1320,7 +1320,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => _showExpertQuickCallSheet(context, expert),
           borderRadius: BorderRadius.circular(22),
           child: Container(
-            margin: const EdgeInsets.only(bottom: 10),
+            margin: const EdgeInsets.only(bottom: 7),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
               color: Colors.white,
