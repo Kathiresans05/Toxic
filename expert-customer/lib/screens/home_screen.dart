@@ -4,7 +4,7 @@ import 'package:expert_customer/theme/app_theme.dart';
 import 'package:expert_customer/providers/auth_provider.dart';
 import 'package:expert_customer/providers/theme_provider.dart';
 import 'package:expert_customer/services/api_service.dart';
-import 'package:expert_customer/screens/recharge_screen.dart';
+import 'package:expert_customer/screens/wallet_screens.dart';
 import 'package:expert_customer/screens/call_screen.dart';
 import 'package:expert_customer/screens/dashboard_screens.dart'; // For SearchExpertsScreen
 import 'dart:async';
@@ -90,16 +90,32 @@ class _HomeScreenState extends State<HomeScreen> {
 
       List<String> langsA = [];
       if (a['languages'] is List) {
-        langsA = (a['languages'] as List).map((l) => l.toString().toLowerCase().trim()).where((l) => l.isNotEmpty).toList();
-      } else if (a['languages'] is String && (a['languages'] as String).trim().isNotEmpty) {
-        langsA = (a['languages'] as String).split(',').map((l) => l.toLowerCase().trim()).where((l) => l.isNotEmpty).toList();
+        langsA = (a['languages'] as List)
+            .map((l) => l.toString().toLowerCase().trim())
+            .where((l) => l.isNotEmpty)
+            .toList();
+      } else if (a['languages'] is String &&
+          (a['languages'] as String).trim().isNotEmpty) {
+        langsA = (a['languages'] as String)
+            .split(',')
+            .map((l) => l.toLowerCase().trim())
+            .where((l) => l.isNotEmpty)
+            .toList();
       }
 
       List<String> langsB = [];
       if (b['languages'] is List) {
-        langsB = (b['languages'] as List).map((l) => l.toString().toLowerCase().trim()).where((l) => l.isNotEmpty).toList();
-      } else if (b['languages'] is String && (b['languages'] as String).trim().isNotEmpty) {
-        langsB = (b['languages'] as String).split(',').map((l) => l.toLowerCase().trim()).where((l) => l.isNotEmpty).toList();
+        langsB = (b['languages'] as List)
+            .map((l) => l.toString().toLowerCase().trim())
+            .where((l) => l.isNotEmpty)
+            .toList();
+      } else if (b['languages'] is String &&
+          (b['languages'] as String).trim().isNotEmpty) {
+        langsB = (b['languages'] as String)
+            .split(',')
+            .map((l) => l.toLowerCase().trim())
+            .where((l) => l.isNotEmpty)
+            .toList();
       }
 
       final hasMatchA = langsA.any((l) => userLangs.contains(l));
@@ -130,11 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Stack(
         children: [
           // Signature Warm Apricot Peach Canvas
-          Positioned.fill(
-            child: Container(
-              color: _bgWarmPeach,
-            ),
-          ),
+          Positioned.fill(child: Container(color: _bgWarmPeach)),
           Column(
             children: [
               _buildExecutiveGreenTopSection(
@@ -195,7 +207,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             },
                           ),
                           const SizedBox(height: 12),
-                          _buildRealtimeExpertList(context, sortedOnlineExperts),
+                          _buildRealtimeExpertList(
+                            context,
+                            sortedOnlineExperts,
+                          ),
                           const SizedBox(height: 30),
                         ],
                       ),
@@ -221,11 +236,7 @@ class _HomeScreenState extends State<HomeScreen> {
       width: double.infinity,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFF072B20),
-            Color(0xFF0C4F3E),
-            Color(0xFF0B3543),
-          ],
+          colors: [Color(0xFF072B20), Color(0xFF0C4F3E), Color(0xFF0B3543)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -258,14 +269,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4.5,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF072B20),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: _accentGold,
-                          width: 1.2,
-                        ),
+                        border: Border.all(color: _accentGold, width: 1.2),
                         boxShadow: [
                           BoxShadow(
                             color: _brandGreen.withValues(alpha: 0.4),
@@ -374,7 +385,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => const RechargeScreen(),
+                      builder: (context) => const WalletHomeScreen(),
                     ),
                   );
                 },
@@ -668,10 +679,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(
-                      color: _brandGreen,
-                      width: 1.5,
-                    ),
+                    side: const BorderSide(color: _brandGreen, width: 1.5),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -714,16 +722,30 @@ class _HomeScreenState extends State<HomeScreen> {
         (expert['id'] != null && expert['id'].toString().isNotEmpty)
         ? expert['id'].toString()
         : (user['id']?.toString() ?? '');
-    final isVerified = user['verified'] == true || expert['isVerified'] == true || expert['verified'] == true;
+    final isVerified =
+        user['verified'] == true ||
+        expert['isVerified'] == true ||
+        expert['verified'] == true;
     List<String> expertLangs = [];
     if (expert['languages'] is List) {
-      expertLangs = (expert['languages'] as List).map((l) => l.toString().trim()).where((l) => l.isNotEmpty).toList();
-    } else if (expert['languages'] is String && (expert['languages'] as String).trim().isNotEmpty) {
-      expertLangs = (expert['languages'] as String).split(',').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
-    } else if (user['preferredLanguage'] != null && user['preferredLanguage'].toString().trim().isNotEmpty) {
+      expertLangs = (expert['languages'] as List)
+          .map((l) => l.toString().trim())
+          .where((l) => l.isNotEmpty)
+          .toList();
+    } else if (expert['languages'] is String &&
+        (expert['languages'] as String).trim().isNotEmpty) {
+      expertLangs = (expert['languages'] as String)
+          .split(',')
+          .map((l) => l.trim())
+          .where((l) => l.isNotEmpty)
+          .toList();
+    } else if (user['preferredLanguage'] != null &&
+        user['preferredLanguage'].toString().trim().isNotEmpty) {
       expertLangs = [user['preferredLanguage'].toString().trim()];
     }
-    final languages = expertLangs.isNotEmpty ? expertLangs.join(', ') : 'All Languages';
+    final languages = expertLangs.isNotEmpty
+        ? expertLangs.join(', ')
+        : 'All Languages';
     final isOnline = (expert['available'] ?? expert['isOnline']) == true;
 
     showModalBottomSheet(
@@ -1302,16 +1324,30 @@ class _HomeScreenState extends State<HomeScreen> {
             (expert['id'] != null && expert['id'].toString().isNotEmpty)
             ? expert['id'].toString()
             : (user['id']?.toString() ?? '');
-        final isVerified = user['verified'] == true || expert['isVerified'] == true || expert['verified'] == true;
+        final isVerified =
+            user['verified'] == true ||
+            expert['isVerified'] == true ||
+            expert['verified'] == true;
         List<String> expertLangs = [];
         if (expert['languages'] is List) {
-          expertLangs = (expert['languages'] as List).map((l) => l.toString().trim()).where((l) => l.isNotEmpty).toList();
-        } else if (expert['languages'] is String && (expert['languages'] as String).trim().isNotEmpty) {
-          expertLangs = (expert['languages'] as String).split(',').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
-        } else if (user['preferredLanguage'] != null && user['preferredLanguage'].toString().trim().isNotEmpty) {
+          expertLangs = (expert['languages'] as List)
+              .map((l) => l.toString().trim())
+              .where((l) => l.isNotEmpty)
+              .toList();
+        } else if (expert['languages'] is String &&
+            (expert['languages'] as String).trim().isNotEmpty) {
+          expertLangs = (expert['languages'] as String)
+              .split(',')
+              .map((l) => l.trim())
+              .where((l) => l.isNotEmpty)
+              .toList();
+        } else if (user['preferredLanguage'] != null &&
+            user['preferredLanguage'].toString().trim().isNotEmpty) {
           expertLangs = [user['preferredLanguage'].toString().trim()];
         }
-        final languages = expertLangs.isNotEmpty ? expertLangs.join(', ') : 'All Languages';
+        final languages = expertLangs.isNotEmpty
+            ? expertLangs.join(', ')
+            : 'All Languages';
         final tier = (expert['tier'] ?? 'STANDARD').toString().toUpperCase();
         final isElite = tier == 'ELITE';
         final isOnline = (expert['available'] ?? expert['isOnline']) == true;
@@ -1355,7 +1391,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                   color: isOnline
-                                      ? const Color(0xFF10B981).withValues(alpha: 0.6)
+                                      ? const Color(
+                                          0xFF10B981,
+                                        ).withValues(alpha: 0.6)
                                       : Colors.grey.shade300,
                                   width: 1.8,
                                 ),
@@ -1374,7 +1412,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                         child: Center(
                                           child: Text(
-                                            name.isNotEmpty ? name[0].toUpperCase() : 'E',
+                                            name.isNotEmpty
+                                                ? name[0].toUpperCase()
+                                                : 'E',
                                             style: const TextStyle(
                                               color: Colors.white,
                                               fontWeight: FontWeight.w900,
@@ -1431,7 +1471,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                     if (isElite) ...[
                                       const SizedBox(width: 4),
-                                      const Text('👑', style: TextStyle(fontSize: 11)),
+                                      const Text(
+                                        '👑',
+                                        style: TextStyle(fontSize: 11),
+                                      ),
                                     ] else if (isVerified) ...[
                                       const SizedBox(width: 4),
                                       const Icon(
@@ -1500,8 +1543,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                           vertical: 2,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFFEF3C7).withValues(alpha: 0.65),
-                                          borderRadius: BorderRadius.circular(8),
+                                          color: const Color(
+                                            0xFFFEF3C7,
+                                          ).withValues(alpha: 0.65),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                         ),
                                         child: Text(
                                           languages,
@@ -1581,7 +1628,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           text: TextSpan(
                             children: [
                               TextSpan(
-                                text: '₹${rate.toInt() == rate ? rate.toInt() : rate.toStringAsFixed(1)}',
+                                text:
+                                    '₹${rate.toInt() == rate ? rate.toInt() : rate.toStringAsFixed(1)}',
                                 style: const TextStyle(
                                   color: Color(0xFF0F172A),
                                   fontSize: 16.5,
@@ -1648,7 +1696,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               boxShadow: isOnline
                                   ? [
                                       BoxShadow(
-                                        color: const Color(0xFF0D5D43).withValues(alpha: 0.25),
+                                        color: const Color(
+                                          0xFF0D5D43,
+                                        ).withValues(alpha: 0.25),
                                         blurRadius: 6,
                                         offset: const Offset(0, 2),
                                       ),
@@ -1713,7 +1763,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               boxShadow: isOnline
                                   ? [
                                       BoxShadow(
-                                        color: const Color(0xFF0E3E4D).withValues(alpha: 0.25),
+                                        color: const Color(
+                                          0xFF0E3E4D,
+                                        ).withValues(alpha: 0.25),
                                         blurRadius: 6,
                                         offset: const Offset(0, 2),
                                       ),
