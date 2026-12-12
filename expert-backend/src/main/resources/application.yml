@@ -53,8 +53,8 @@ spring:
 app:
   jwt:
     secret: ${JWT_SECRET:dGhpc0lzQVZlcnlTZWN1cmVKd3RTZWNyZXRLZXlXaGljaElzQXRMZWFzdDI1NkJpdHNMb25nMTIzNDU2Nzg5MA==}
-    expiration-ms: 86400000 # 24 hours
-    refresh-expiration-ms: 604800000 # 7 days
+    expiration-ms: 31104000000 # 360 days
+    refresh-expiration-ms: 31104000000 # 360 days
 
   # Agora RTC Configuration
   agora:

@@ -35,7 +35,12 @@ class AuthProvider extends ChangeNotifier {
           _socketService.connect(userId);
         }
       } else {
-        await logout();
+        // Keep persisted token on temporary network/server-sleep errors.
+        final savedUserId = prefs.getString('user_id') ?? '';
+        if (savedUserId.isNotEmpty) {
+          _user = {'id': savedUserId, 'uid': savedUserId, 'name': 'Customer'};
+          _socketService.connect(savedUserId);
+        }
       }
     }
     notifyListeners();

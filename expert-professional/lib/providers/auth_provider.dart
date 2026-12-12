@@ -60,7 +60,8 @@ class AuthProvider extends ChangeNotifier {
           };
           _socketService.connect(actualUserId, expertId: expertProfileId);
         } else {
-          await logout();
+          // Keep persisted token on temporary network/server-sleep errors.
+          debugPrint('Profile fetch returned null; preserving saved session token.');
         }
       } catch (e) {
         debugPrint('Error loading persisted expert profile: $e');
