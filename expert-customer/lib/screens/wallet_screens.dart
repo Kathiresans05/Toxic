@@ -12,25 +12,34 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 class WalletHomeScreen extends StatelessWidget {
   const WalletHomeScreen({super.key});
 
+  static const Color _bgWarmPeach = Color(0xFFFEE8D1);
+  static const Color _brandGreen = Color(0xFF0C4F3E);
+  static const Color _darkTeal = Color(0xFF0B3543);
+
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
     final user = authProvider.user ?? {};
     final balance = double.tryParse(user['walletBalance']?.toString() ?? '0') ?? 0.0;
     final isLight = Theme.of(context).brightness == Brightness.light;
-    final textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
+    final textColor = isLight ? _darkTeal : Colors.white;
+    final scaffoldBg = isLight ? _bgWarmPeach : Theme.of(context).scaffoldBackgroundColor;
+    final cardBg = isLight ? Colors.white : Theme.of(context).cardColor;
+    final cardBorder = isLight ? const Color(0xFFEBD4BA) : Colors.white10;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: scaffoldBg,
       appBar: AppBar(
-        title: const Text('Wallet', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: isLight ? _brandGreen : Colors.transparent,
+        elevation: 0,
+        title: const Text('Wallet', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_circle_outline, color: AppTheme.primary),
+            icon: const Icon(Icons.add_circle_outline, color: Colors.white),
             onPressed: () {
               Navigator.push(context, MaterialPageRoute(builder: (context) => const AddMoneyScreen()));
             },
@@ -44,13 +53,13 @@ class WalletHomeScreen extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
+                color: cardBg,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: isLight ? AppTheme.lightCardBorder : Colors.white10),
+                border: Border.all(color: cardBorder),
                 boxShadow: isLight ? [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 10,
+                    color: _brandGreen.withValues(alpha: 0.08),
+                    blurRadius: 12,
                     offset: const Offset(0, 4),
                   )
                 ] : null,
@@ -61,12 +70,30 @@ class WalletHomeScreen extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Current Balance', style: TextStyle(color: isLight ? Colors.grey.shade600 : Colors.grey)),
+                      Text('Current Balance', style: TextStyle(color: isLight ? const Color(0xFF5A6D72) : Colors.grey, fontWeight: FontWeight.w500)),
                       const SizedBox(height: 5),
-                      Text('₹ ${balance.toStringAsFixed(2)}', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: AppTheme.primary)),
+                      Text('₹ ${balance.toStringAsFixed(2)}', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: isLight ? _brandGreen : AppTheme.primary)),
                     ],
                   ),
-                  const Icon(Icons.account_balance_wallet, size: 60, color: AppTheme.primary),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      gradient: isLight
+                          ? const LinearGradient(
+                              colors: [Color(0xFF072B20), _brandGreen, _darkTeal],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            )
+                          : null,
+                      color: isLight ? null : AppTheme.primary.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Icon(
+                      Icons.account_balance_wallet_rounded,
+                      size: 38,
+                      color: isLight ? const Color(0xFFFFD166) : AppTheme.primary,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -83,8 +110,8 @@ class WalletHomeScreen extends StatelessWidget {
             child: GridView.count(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               crossAxisCount: 2,
-              crossAxisSpacing: 15,
-              mainAxisSpacing: 15,
+              crossAxisSpacing: 14,
+              mainAxisSpacing: 14,
               childAspectRatio: 1.5,
               children: [
                 _buildRechargePack(context, 50, '+5% Bonus'),
@@ -108,11 +135,11 @@ class WalletHomeScreen extends StatelessWidget {
                   );
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
+                  backgroundColor: isLight ? _brandGreen : AppTheme.primary,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                 ),
-                child: const Text('View Transactions', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 16)),
+                child: Text('View Transactions', style: TextStyle(color: isLight ? Colors.white : Colors.black, fontWeight: FontWeight.bold, fontSize: 16)),
               ),
             ),
           ),
@@ -124,7 +151,7 @@ class WalletHomeScreen extends StatelessWidget {
   Widget _buildRechargePack(BuildContext context, double amount, String bonus, {bool isPopular = false}) {
     final priceStr = '₹${amount.toInt()}';
     final isLight = Theme.of(context).brightness == Brightness.light;
-    final textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
+    final textColor = isLight ? _darkTeal : Colors.white;
 
     return GestureDetector(
       onTap: () {
@@ -136,14 +163,19 @@ class WalletHomeScreen extends StatelessWidget {
           Container(
             width: double.infinity,
             decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: isLight ? AppTheme.lightCardBorder : Colors.white10),
+              color: isLight ? Colors.white : Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isPopular
+                    ? (isLight ? _brandGreen : AppTheme.primary)
+                    : (isLight ? const Color(0xFFEBD4BA) : Colors.white10),
+                width: isPopular ? 1.5 : 1,
+              ),
               boxShadow: isLight ? [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
+                  color: _brandGreen.withValues(alpha: 0.06),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
                 )
               ] : null,
             ),
@@ -152,7 +184,7 @@ class WalletHomeScreen extends StatelessWidget {
               children: [
                 Text(priceStr, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: textColor)),
                 const SizedBox(height: 5),
-                Text(bonus, style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold)),
+                Text(bonus, style: TextStyle(color: isLight ? _brandGreen : AppTheme.primary, fontWeight: FontWeight.bold)),
               ],
             ),
           ),
@@ -161,9 +193,9 @@ class WalletHomeScreen extends StatelessWidget {
               top: -10,
               right: 10,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppTheme.primary,
+                  color: isLight ? _brandGreen : AppTheme.primary,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Text('Popular', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
