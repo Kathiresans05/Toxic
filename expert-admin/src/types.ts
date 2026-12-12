@@ -139,3 +139,12 @@ export interface AuditLogItem {
   ipAddress?: string;
   createdAt: string;
 }
+
+export interface RechargePackItem {
+  id: string;
+  amount: number;
+  bonusPercent: number;
+  popular: boolean;
+  active: boolean;
+  sortOrder: number;
+}

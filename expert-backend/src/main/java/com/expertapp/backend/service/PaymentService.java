@@ -1,9 +1,11 @@
 package com.expertapp.backend.service;
 
 import com.expertapp.backend.entity.PaymentStatus;
+import com.expertapp.backend.entity.RechargePack;
 import com.expertapp.backend.entity.Transaction;
 import com.expertapp.backend.entity.TransactionType;
 import com.expertapp.backend.entity.User;
+import com.expertapp.backend.repository.RechargePackRepository;
 import com.expertapp.backend.repository.TransactionRepository;
 import com.expertapp.backend.repository.UserRepository;
 import org.apache.commons.codec.digest.HmacUtils;
@@ -14,8 +16,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -25,6 +29,7 @@ public class PaymentService {
 
     private final TransactionRepository transactionRepository;
     private final UserRepository userRepository;
+    private final RechargePackRepository rechargePackRepository;
 
     @Value("${app.payment.razorpay.key-id:rzp_test_placeholder}")
     private String razorpayKeyId;
@@ -35,9 +40,13 @@ public class PaymentService {
     @Value("${app.payment.razorpay.webhook-secret:rzp_webhook_secret}")
     private String razorpayWebhookSecret;
 
-    public PaymentService(TransactionRepository transactionRepository, UserRepository userRepository) {
+    public PaymentService(
+            TransactionRepository transactionRepository,
+            UserRepository userRepository,
+            RechargePackRepository rechargePackRepository) {
         this.transactionRepository = transactionRepository;
         this.userRepository = userRepository;
+        this.rechargePackRepository = rechargePackRepository;
     }
 
     /**
@@ -58,6 +67,7 @@ public class PaymentService {
         transactionRepository.save(transaction);
 
         Map<String, Object> response = new HashMap<>();
+        response.put("id", orderId);
         response.put("orderId", orderId);
         response.put("referenceId", referenceId);
         response.put("amount", amount);
@@ -94,13 +104,25 @@ public class PaymentService {
             transaction.setStatus(PaymentStatus.SUCCESS);
             transactionRepository.save(transaction);
 
-            // Automatically and securely credit User Wallet in atomic transaction
+            // Automatically and securely credit User Wallet (including active recharge pack bonus %)
             User user = transaction.getUser();
             if (user != null) {
+                BigDecimal paidAmount = transaction.getAmount();
+                BigDecimal bonusAmount = BigDecimal.ZERO;
+                Optional<RechargePack> matchingPack = rechargePackRepository.findFirstByActiveTrueAndAmount(paidAmount);
+                if (matchingPack.isPresent()) {
+                    BigDecimal bonusPct = matchingPack.get().getBonusPercent();
+                    if (bonusPct != null && bonusPct.compareTo(BigDecimal.ZERO) > 0) {
+                        bonusAmount = paidAmount.multiply(bonusPct)
+                                .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+                    }
+                }
+                BigDecimal totalCredit = paidAmount.add(bonusAmount);
                 BigDecimal currentBalance = user.getWalletBalance() != null ? user.getWalletBalance() : BigDecimal.ZERO;
-                user.setWalletBalance(currentBalance.add(transaction.getAmount()));
+                user.setWalletBalance(currentBalance.add(totalCredit));
                 userRepository.save(user);
-                log.info("Credited wallet for user {} with amount {}", user.getId(), transaction.getAmount());
+                log.info("Credited wallet for user {} with paid={} + bonus={} (total={})",
+                        user.getId(), paidAmount, bonusAmount, totalCredit);
             }
 
             log.info("Payment successfully verified for order {}", orderId);

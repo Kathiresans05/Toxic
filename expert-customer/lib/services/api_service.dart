@@ -253,5 +253,21 @@ class ApiService {
       return false;
     }
   }
+
+  Future<List<Map<String, dynamic>>> getRechargePacks() async {
+    try {
+      final response = await _dio.get('/recharge-packs');
+      if (response.data is List) {
+        return (response.data as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+      return [];
+    } catch (e) {
+      print('Get Recharge Packs Error: $e');
+      return [];
+    }
+  }
 }
 

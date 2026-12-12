@@ -10,6 +10,7 @@ import {
   SafetyReportItem,
   AnnouncementItem,
   AuditLogItem,
+  RechargePackItem,
 } from '../types';
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'https://toxic-g6q7.onrender.com/api/v1';
@@ -461,6 +462,38 @@ class ApiService {
         liveWebSockets: 0,
       };
     }
+  }
+  // 13. Wallet Recharge Packs & Bonus %
+  async getRechargePacks(): Promise<RechargePackItem[]> {
+    const data = await this.request<any[]>('/admin/recharge-packs');
+    return (data || []).map((p: any) => ({
+      id: p.id,
+      amount: Number(p.amount),
+      bonusPercent: Number(p.bonusPercent ?? 0),
+      popular: Boolean(p.popular),
+      active: p.active ?? true,
+      sortOrder: Number(p.sortOrder ?? 0),
+    }));
+  }
+
+  async createRechargePack(payload: Omit<RechargePackItem, 'id'>): Promise<RechargePackItem> {
+    return this.request<RechargePackItem>('/admin/recharge-packs', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateRechargePack(id: string, payload: Partial<Omit<RechargePackItem, 'id'>>): Promise<RechargePackItem> {
+    return this.request<RechargePackItem>(`/admin/recharge-packs/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteRechargePack(id: string): Promise<{ deleted: boolean }> {
+    return this.request<{ deleted: boolean }>(`/admin/recharge-packs/${id}`, {
+      method: 'DELETE',
+    });
   }
 }
 

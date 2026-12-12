@@ -67,7 +67,7 @@ public class SecurityConfig {
                                 "/api/v1/storage/**",
                                 "/api/v1/payments/webhook/**"
                         ).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/experts/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/experts/**", "/api/v1/recharge-packs").permitAll()
                         // Admin Protected Endpoints
                         .requestMatchers("/api/v1/admin/**", "/actuator/**").hasRole("ADMIN")
                         // All other endpoints require authentication

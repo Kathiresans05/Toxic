@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Save, CheckCircle2, Shield, Database, Radio, Bell } from 'lucide-react';
-import { PlatformSettingItem } from '../types';
+import { Settings, Save, CheckCircle2, Shield, Database, Radio, Bell, Wallet, Plus, Trash2 } from 'lucide-react';
+import { PlatformSettingItem, RechargePackItem } from '../types';
 import { api } from '../services/api';
 
 export const SettingsView: React.FC = () => {
@@ -9,6 +9,11 @@ export const SettingsView: React.FC = () => {
   const [autoApproveKyc, setAutoApproveKyc] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [packs, setPacks] = useState<RechargePackItem[]>([]);
+  const [newAmount, setNewAmount] = useState<string>('');
+  const [newBonus, setNewBonus] = useState<string>('0');
+  const [newPopular, setNewPopular] = useState<boolean>(false);
+  const [packsLoading, setPacksLoading] = useState<boolean>(false);
 
   const loadSettings = async () => {
     try {
@@ -23,9 +28,72 @@ export const SettingsView: React.FC = () => {
     }
   };
 
+  const loadPacks = async () => {
+    setPacksLoading(true);
+    try {
+      const data = await api.getRechargePacks();
+      setPacks(data);
+    } catch (err) {
+      console.error('Failed to load recharge packs:', err);
+    } finally {
+      setPacksLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadSettings();
+    loadPacks();
   }, []);
+
+  const handleAddPack = async () => {
+    const amount = Number(newAmount);
+    const bonusPercent = Number(newBonus || '0');
+    if (!amount || amount <= 0) {
+      alert('Enter a valid amount greater than 0');
+      return;
+    }
+    if (bonusPercent < 0 || bonusPercent > 100) {
+      alert('Bonus % must be between 0 and 100');
+      return;
+    }
+    try {
+      await api.createRechargePack({
+        amount,
+        bonusPercent,
+        popular: newPopular,
+        active: true,
+        sortOrder: packs.length + 1,
+      });
+      setNewAmount('');
+      setNewBonus('0');
+      setNewPopular(false);
+      setSuccessMsg('Recharge pack added successfully.');
+      loadPacks();
+    } catch (err: any) {
+      alert(`Failed to add pack: ${err.message || 'Unknown error'}`);
+    }
+  };
+
+  const handleUpdatePack = async (pack: RechargePackItem, updates: Partial<Omit<RechargePackItem, 'id'>>) => {
+    try {
+      await api.updateRechargePack(pack.id, updates);
+      setSuccessMsg('Recharge pack updated.');
+      loadPacks();
+    } catch (err: any) {
+      alert(`Update failed: ${err.message || 'Unknown error'}`);
+    }
+  };
+
+  const handleDeletePack = async (id: string) => {
+    if (!confirm('Delete this recharge pack?')) return;
+    try {
+      await api.deleteRechargePack(id);
+      setSuccessMsg('Recharge pack deleted.');
+      loadPacks();
+    } catch (err: any) {
+      alert(`Delete failed: ${err.message || 'Unknown error'}`);
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,6 +176,152 @@ export const SettingsView: React.FC = () => {
           </button>
         </div>
       </form>
+
+      {/* Wallet Recharge Packs & Bonus % Manager */}
+      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-2xs space-y-4">
+        <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-emerald-600" /> Wallet Recharge Packs & Bonus %
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Changes immediately apply to the Customer App Wallet screen and Razorpay bonus crediting.
+            </p>
+          </div>
+        </div>
+
+        {/* Add New Pack */}
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end bg-slate-50 p-3 rounded-lg border border-slate-200">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">Amount (₹)</label>
+            <input
+              type="number"
+              min="1"
+              value={newAmount}
+              onChange={(e) => setNewAmount(e.target.value)}
+              placeholder="e.g. 500"
+              className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">Bonus (%)</label>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="0.5"
+              value={newBonus}
+              onChange={(e) => setNewBonus(e.target.value)}
+              placeholder="e.g. 10"
+              className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900"
+            />
+          </div>
+          <label className="flex items-center gap-2 text-xs text-slate-700 pb-1.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={newPopular}
+              onChange={(e) => setNewPopular(e.target.checked)}
+              className="rounded border-slate-300 text-emerald-600"
+            />
+            Mark Popular
+          </label>
+          <button
+            type="button"
+            onClick={handleAddPack}
+            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center justify-center gap-1"
+          >
+            <Plus className="w-3.5 h-3.5" /> Add Pack
+          </button>
+        </div>
+
+        {/* Pack List */}
+        {packsLoading ? (
+          <div className="text-xs text-slate-400 py-4 text-center">Loading recharge packs...</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-slate-500 border-b border-slate-100">
+                  <th className="py-2 pr-3">Pay Amount (₹)</th>
+                  <th className="py-2 pr-3">Bonus (%)</th>
+                  <th className="py-2 pr-3">Total Credited</th>
+                  <th className="py-2 pr-3">Popular</th>
+                  <th className="py-2 pr-3">Active</th>
+                  <th className="py-2 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {packs.map((pack) => {
+                  const totalCredit = pack.amount + (pack.amount * pack.bonusPercent) / 100;
+                  return (
+                    <tr key={pack.id}>
+                      <td className="py-2.5 pr-3">
+                        <input
+                          type="number"
+                          min="1"
+                          defaultValue={pack.amount}
+                          onBlur={(e) => {
+                            const val = Number(e.target.value);
+                            if (val > 0 && val !== pack.amount) {
+                              handleUpdatePack(pack, { amount: val });
+                            }
+                          }}
+                          className="w-24 px-2 py-1 border border-slate-200 rounded text-slate-900 bg-slate-50"
+                        />
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.5"
+                          defaultValue={pack.bonusPercent}
+                          onBlur={(e) => {
+                            const val = Number(e.target.value);
+                            if (val >= 0 && val <= 100 && val !== pack.bonusPercent) {
+                              handleUpdatePack(pack, { bonusPercent: val });
+                            }
+                          }}
+                          className="w-20 px-2 py-1 border border-slate-200 rounded text-slate-900 bg-slate-50"
+                        />
+                      </td>
+                      <td className="py-2.5 pr-3 font-semibold text-emerald-700">
+                        ₹{totalCredit.toFixed(2)}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <input
+                          type="checkbox"
+                          checked={pack.popular}
+                          onChange={(e) => handleUpdatePack(pack, { popular: e.target.checked })}
+                          className="rounded border-slate-300 text-emerald-600"
+                        />
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <input
+                          type="checkbox"
+                          checked={pack.active}
+                          onChange={(e) => handleUpdatePack(pack, { active: e.target.checked })}
+                          className="rounded border-slate-300 text-blue-600"
+                        />
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePack(pack.id)}
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                          title="Delete pack"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
       {/* Infrastructure Telemetry Info */}
       <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-2xs space-y-4">

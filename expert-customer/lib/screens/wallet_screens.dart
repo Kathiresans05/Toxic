@@ -9,12 +9,36 @@ import 'package:expert_customer/constants.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 // Wallet Home Screen
-class WalletHomeScreen extends StatelessWidget {
+class WalletHomeScreen extends StatefulWidget {
   const WalletHomeScreen({super.key});
 
+  @override
+  State<WalletHomeScreen> createState() => _WalletHomeScreenState();
+}
+
+class _WalletHomeScreenState extends State<WalletHomeScreen> {
   static const Color _bgWarmPeach = Color(0xFFFEE8D1);
   static const Color _brandGreen = Color(0xFF0C4F3E);
   static const Color _darkTeal = Color(0xFF0B3543);
+
+  List<Map<String, dynamic>> _packs = [];
+  bool _isLoadingPacks = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRechargePacks();
+  }
+
+  Future<void> _loadRechargePacks() async {
+    setState(() => _isLoadingPacks = true);
+    final packs = await ApiService().getRechargePacks();
+    if (!mounted) return;
+    setState(() {
+      _packs = packs;
+      _isLoadingPacks = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,21 +131,57 @@ class WalletHomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 15),
           Expanded(
-            child: GridView.count(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              crossAxisCount: 2,
-              crossAxisSpacing: 14,
-              mainAxisSpacing: 14,
-              childAspectRatio: 1.5,
-              children: [
-                _buildRechargePack(context, 50, '+5% Bonus'),
-                _buildRechargePack(context, 100, '+10% Bonus'),
-                _buildRechargePack(context, 200, '+15% Bonus'),
-                _buildRechargePack(context, 500, '+20% Bonus', isPopular: true),
-                _buildRechargePack(context, 1000, '+25% Bonus'),
-                _buildRechargePack(context, 2000, '+30% Bonus'),
-              ],
-            ),
+            child: _isLoadingPacks
+                ? Center(
+                    child: CircularProgressIndicator(
+                      color: isLight ? _brandGreen : AppTheme.primary,
+                    ),
+                  )
+                : _packs.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'No recharge packs available right now.',
+                              style: TextStyle(
+                                color: isLight ? const Color(0xFF5A6D72) : Colors.grey,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextButton.icon(
+                              onPressed: _loadRechargePacks,
+                              icon: Icon(Icons.refresh, color: isLight ? _brandGreen : AppTheme.primary),
+                              label: Text('Retry', style: TextStyle(color: isLight ? _brandGreen : AppTheme.primary)),
+                            ),
+                          ],
+                        ),
+                      )
+                    : RefreshIndicator(
+                        color: isLight ? _brandGreen : AppTheme.primary,
+                        onRefresh: _loadRechargePacks,
+                        child: GridView.count(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 14,
+                          mainAxisSpacing: 14,
+                          childAspectRatio: 1.5,
+                          children: _packs.map((pack) {
+                            final amount = double.tryParse(pack['amount']?.toString() ?? '0') ?? 0.0;
+                            final bonusPct = double.tryParse(pack['bonusPercent']?.toString() ?? '0') ?? 0.0;
+                            final isPopular = pack['popular'] == true;
+                            final bonusLabel = bonusPct > 0
+                                ? '+${bonusPct == bonusPct.roundToDouble() ? bonusPct.toInt() : bonusPct}% Bonus'
+                                : '';
+                            return _buildRechargePack(
+                              context,
+                              amount,
+                              bonusLabel,
+                              isPopular: isPopular,
+                            );
+                          }).toList(),
+                        ),
+                      ),
           ),
           Padding(
             padding: const EdgeInsets.all(20.0),
@@ -183,8 +243,10 @@ class WalletHomeScreen extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(priceStr, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: textColor)),
-                const SizedBox(height: 5),
-                Text(bonus, style: TextStyle(color: isLight ? _brandGreen : AppTheme.primary, fontWeight: FontWeight.bold)),
+                if (bonus.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(bonus, style: TextStyle(color: isLight ? _brandGreen : AppTheme.primary, fontWeight: FontWeight.bold)),
+                ],
               ],
             ),
           ),
