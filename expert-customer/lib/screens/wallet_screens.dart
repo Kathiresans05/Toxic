@@ -319,24 +319,9 @@ class RechargePacksScreen extends StatelessWidget {
                         ElevatedButton(
                           onPressed: () {
                             final double amount = double.tryParse(pack['price'].toString()) ?? 0.0;
-                            showRazorpaySimulator(
-                              context: context,
-                              amount: amount,
-                              onSuccess: () async {
-                                final success = await Provider.of<AuthProvider>(context, listen: false).rechargeWallet(amount);
-                                if (success && context.mounted) {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(builder: (context) => PaymentSuccessScreen(amount: amount)),
-                                  );
-                                }
-                              },
-                              onFailure: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Payment failed or cancelled.')),
-                                );
-                              },
-                            );
+                            if (amount > 0) {
+                              startRazorpayRecharge(context, amount);
+                            }
                           },
                           style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary),
                           child: Text('₹${pack['price']}'),
@@ -424,102 +409,116 @@ void showRazorpaySimulator({
   );
 }
 
-void _startRazorpayRecharge(BuildContext context, double amount) async {
-  void openFallbackSimulator() {
-    showRazorpaySimulator(
-      context: context,
-      amount: amount,
-      onSuccess: () async {
-        final success = await Provider.of<AuthProvider>(context, listen: false).rechargeWallet(amount);
-        if (success && context.mounted) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => PaymentSuccessScreen(amount: amount)),
-          );
-        }
-      },
-      onFailure: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Payment failed or cancelled.')),
-        );
-      },
+void startRazorpayRecharge(BuildContext context, double amount) async {
+  if (kIsWeb) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Online payments are supported on the mobile app.'),
+      ),
     );
+    return;
   }
 
-  if (kIsWeb) {
-    openFallbackSimulator();
-  } else {
-    try {
-      final apiService = ApiService();
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      final user = authProvider.user ?? {};
-      final userEmail = user['email'] ?? 'customer@example.com';
-      final userMobile = user['mobileNumber'] ?? '9999999999';
+  try {
+    final apiService = ApiService();
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final user = authProvider.user ?? {};
+    final userEmail = user['email'] ?? 'customer@toxicfrnd.app';
+    final userMobile = user['mobileNumber'] ?? '';
 
-      // 1. Create order on backend
-      final orderData = await apiService.createRazorpayOrder(amount);
-      if (orderData == null || orderData['id'] == null) {
-        openFallbackSimulator();
-        return;
-      }
-      final String orderId = orderData['id'];
-
-      // 2. Initialize Razorpay SDK
-      final razorpay = Razorpay();
-      
-      razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, (PaymentSuccessResponse response) async {
-        final success = await authProvider.verifyAndRechargeWallet(
-          orderId: orderId,
-          paymentId: response.paymentId ?? '',
-          signature: response.signature ?? '',
-          amount: amount,
-        );
-        if (!context.mounted) return;
-        if (success) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => PaymentSuccessScreen(amount: amount)),
-          );
-        } else {
-          openFallbackSimulator();
-        }
-        razorpay.clear();
-      });
-
-      razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse response) {
-        openFallbackSimulator();
-        razorpay.clear();
-      });
-
-      razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, (ExternalWalletResponse response) {
-        openFallbackSimulator();
-        razorpay.clear();
-      });
-
-      // 3. Open Razorpay checkout options
-      var options = {
-        'key': AppConstants.razorpayKeyId,
-        'amount': (amount * 100).toInt(),
-        'name': 'Expert Consultation App',
-        'description': 'Wallet Top-up',
-        'order_id': orderId,
-        'prefill': {
-          'contact': userMobile,
-          'email': userEmail,
-        },
-        'external': {
-          'wallets': ['paytm']
-        }
-      };
-
-      razorpay.open(options);
-    } catch (e) {
+    // 1. Create order on backend
+    final orderData = await apiService.createRazorpayOrder(amount);
+    if (orderData == null || orderData['id'] == null) {
       if (context.mounted) {
-        openFallbackSimulator();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to initiate payment. Please try again.'),
+          ),
+        );
       }
+      return;
+    }
+    final String orderId = orderData['id'];
+
+    // 2. Initialize Razorpay SDK
+    final razorpay = Razorpay();
+
+    razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, (PaymentSuccessResponse response) async {
+      final success = await authProvider.verifyAndRechargeWallet(
+        orderId: orderId,
+        paymentId: response.paymentId ?? '',
+        signature: response.signature ?? '',
+        amount: amount,
+      );
+      if (!context.mounted) return;
+      if (success) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => PaymentSuccessScreen(amount: amount)),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Payment verification failed. Contact support if amount was deducted.'),
+          ),
+        );
+      }
+      razorpay.clear();
+    });
+
+    razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse response) {
+      if (context.mounted) {
+        final msg = (response.message != null && response.message!.trim().isNotEmpty)
+            ? response.message!
+            : 'Payment failed or cancelled.';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg)),
+        );
+      }
+      razorpay.clear();
+    });
+
+    razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, (ExternalWalletResponse response) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('External wallet selected: ${response.walletName ?? ''}'),
+          ),
+        );
+      }
+      razorpay.clear();
+    });
+
+    // 3. Open Razorpay checkout options
+    var options = {
+      'key': AppConstants.razorpayKeyId,
+      'amount': (amount * 100).toInt(),
+      'name': 'ToxicFrnd',
+      'description': 'Wallet Top-up',
+      'order_id': orderId,
+      'prefill': {
+        'contact': userMobile,
+        'email': userEmail,
+      },
+      'external': {
+        'wallets': ['paytm']
+      }
+    };
+
+    razorpay.open(options);
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to start payment. Please try again.'),
+        ),
+      );
     }
   }
 }
+
+void _startRazorpayRecharge(BuildContext context, double amount) =>
+    startRazorpayRecharge(context, amount);
 
 // Razorpay Simulator Sheet Widget
 class RazorpaySimulatorSheet extends StatefulWidget {

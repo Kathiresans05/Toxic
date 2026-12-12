@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:expert_customer/theme/app_theme.dart';
 import 'package:expert_customer/providers/auth_provider.dart';
+import 'package:expert_customer/screens/wallet_screens.dart';
 
 class RechargeScreen extends StatefulWidget {
   const RechargeScreen({super.key});
@@ -28,36 +29,7 @@ class _RechargeScreenState extends State<RechargeScreen> {
       return;
     }
 
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final success = await authProvider.rechargeWallet(amount);
-
-    if (success) {
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            backgroundColor: AppTheme.cardColor,
-            title: const Text('Recharge Successful', style: TextStyle(color: Colors.white)),
-            content: Text('₹${amount.toStringAsFixed(0)} has been credited to your wallet.', style: const TextStyle(color: Colors.grey)),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(context); 
-                  Navigator.pop(context); 
-                },
-                child: const Text('OK', style: TextStyle(color: AppTheme.primary)),
-              )
-            ],
-          ),
-        );
-      }
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Recharge failed. Please try again.')),
-        );
-      }
-    }
+    startRazorpayRecharge(context, amount);
   }
 
   @override

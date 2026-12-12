@@ -224,24 +224,19 @@ class AuthProvider extends ChangeNotifier {
       response = await _apiService.rechargeWallet(amount);
     } catch (_) {}
 
-    if (response != null && response['success'] == true) {
+    final bool succeeded = response != null && response['success'] == true;
+    if (succeeded) {
       if (response['newBalance'] != null) {
         _user ??= {};
         _user!['walletBalance'] =
             double.tryParse(response['newBalance'].toString()) ?? 0.0;
       }
       await refreshProfile();
-    } else {
-      _user ??= {};
-      final currentBalance =
-          double.tryParse(_user!['walletBalance']?.toString() ?? '0') ?? 0.0;
-      final newBalance = currentBalance + amount;
-      _user!['walletBalance'] = newBalance;
     }
 
     _isLoading = false;
     notifyListeners();
-    return true;
+    return succeeded;
   }
 
   Future<bool> verifyAndRechargeWallet({
@@ -252,16 +247,17 @@ class AuthProvider extends ChangeNotifier {
   }) async {
     _isLoading = true;
     notifyListeners();
-    var response = await _apiService.verifyRazorpayPayment(
+    final response = await _apiService.verifyRazorpayPayment(
       orderId: orderId,
       paymentId: paymentId,
       signature: signature,
       amount: amount,
     );
-    if (response == null) {
-      return await rechargeWallet(amount);
-    }
     _isLoading = false;
+    if (response == null) {
+      notifyListeners();
+      return false;
+    }
     _user = response;
     notifyListeners();
     return true;

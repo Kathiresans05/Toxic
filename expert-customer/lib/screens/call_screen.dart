@@ -1394,17 +1394,8 @@ class _CallScreenState extends State<CallScreen> {
                         ),
                       ),
                       ElevatedButton(
-                        onPressed: () async {
-                          final ok = await authProvider.rechargeWallet(100);
-                          if (ok && mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Quick Recharge ₹100 Successful!',
-                                ),
-                              ),
-                            );
-                          }
+                        onPressed: () {
+                          startRazorpayRecharge(context, 100);
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
