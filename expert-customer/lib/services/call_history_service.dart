@@ -7,13 +7,34 @@ class CallHistoryService {
   factory CallHistoryService() => _instance;
   CallHistoryService._internal();
 
-  static const String _kLocalCallHistoryKey = 'local_call_history';
+  static const String _kLegacyGlobalKey = 'local_call_history';
 
-  /// Save or update a call record in local storage
-  Future<void> saveCall(Map<String, dynamic> callRecord) async {
+  Future<String?> _getUserScopedKey() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString('user_id')?.trim();
+    if (userId == null || userId.isEmpty) {
+      return null;
+    }
+    return 'local_call_history_$userId';
+  }
+
+  /// Remove the old shared global cache key so accounts never leak call history
+  Future<void> clearLegacyCache() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final rawList = prefs.getStringList(_kLocalCallHistoryKey) ?? [];
+      await prefs.remove(_kLegacyGlobalKey);
+    } catch (e) {
+      debugPrint('Error clearing legacy call history: $e');
+    }
+  }
+
+  /// Save or update a call record in per-user local storage
+  Future<void> saveCall(Map<String, dynamic> callRecord) async {
+    try {
+      final key = await _getUserScopedKey();
+      if (key == null) return;
+      final prefs = await SharedPreferences.getInstance();
+      final rawList = prefs.getStringList(key) ?? [];
       final List<Map<String, dynamic>> records = [];
 
       for (final raw in rawList) {
@@ -43,17 +64,23 @@ class CallHistoryService {
       // Cap to 50 records
       final capped = records.take(50).toList();
       final encoded = capped.map((r) => jsonEncode(r)).toList();
-      await prefs.setStringList(_kLocalCallHistoryKey, encoded);
+      await prefs.setStringList(key, encoded);
     } catch (e) {
       debugPrint('Error saving local call history: $e');
     }
   }
 
-  /// Get locally cached calls
+  /// Get locally cached calls for the currently logged-in user only
   Future<List<Map<String, dynamic>>> getLocalCalls() async {
     try {
+      final key = await _getUserScopedKey();
+      if (key == null) return [];
       final prefs = await SharedPreferences.getInstance();
-      final rawList = prefs.getStringList(_kLocalCallHistoryKey) ?? [];
+      // Always drop the legacy shared global key if present
+      if (prefs.containsKey(_kLegacyGlobalKey)) {
+        await prefs.remove(_kLegacyGlobalKey);
+      }
+      final rawList = prefs.getStringList(key) ?? [];
       final List<Map<String, dynamic>> records = [];
 
       for (final raw in rawList) {

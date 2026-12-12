@@ -199,6 +199,7 @@ class AuthProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
     await prefs.remove('user_id');
+    await prefs.remove('local_call_history');
     _apiService.client.options.headers.remove('Authorization');
     _socketService.disconnect();
     notifyListeners();
