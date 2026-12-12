@@ -61,14 +61,6 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> {
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add_circle_outline, color: Colors.white),
-            onPressed: () {
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const AddMoneyScreen()));
-            },
-          ),
-        ],
       ),
       body: Column(
         children: [
