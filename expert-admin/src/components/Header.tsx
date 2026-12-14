@@ -1,5 +1,5 @@
 import React from 'react';
-import { RefreshCw, Search, ShieldCheck, AlertCircle } from 'lucide-react';
+import { RefreshCw, Search, ShieldCheck, AlertCircle, Menu } from 'lucide-react';
 
 interface HeaderProps {
   title: string;
@@ -10,6 +10,7 @@ interface HeaderProps {
   searchQuery?: string;
   onSearchChange?: (val: string) => void;
   searchPlaceholder?: string;
+  onMenuClick?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -21,15 +22,28 @@ export const Header: React.FC<HeaderProps> = ({
   searchQuery = '',
   onSearchChange,
   searchPlaceholder = 'Quick search records, ID, or phone...',
+  onMenuClick,
 }) => {
   return (
-    <header className="h-16 bg-white border-b border-slate-200 px-8 flex items-center justify-between sticky top-0 z-10 select-none">
-      {/* Title & Breadcrumbs */}
-      <div>
-        <h1 className="text-base font-bold text-slate-900 leading-tight tracking-tight">
-          {title}
-        </h1>
-        <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>
+    <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-10 select-none">
+      {/* Title & Mobile Menu Button */}
+      <div className="flex items-center gap-2.5 min-w-0">
+        {onMenuClick && (
+          <button
+            type="button"
+            onClick={onMenuClick}
+            className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg border border-slate-200 lg:hidden shrink-0"
+            aria-label="Open menu"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+        )}
+        <div className="min-w-0">
+          <h1 className="text-sm sm:text-base font-bold text-slate-900 leading-tight tracking-tight truncate">
+            {title}
+          </h1>
+          <p className="hidden sm:block text-xs text-slate-500 mt-0.5 truncate">{subtitle}</p>
+        </div>
       </div>
 
       {/* Action Bar */}
@@ -62,7 +76,7 @@ export const Header: React.FC<HeaderProps> = ({
           ) : (
             <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
           )}
-          <span>{backendOnline ? 'Spring Boot 3 API' : 'Backend Offline'}</span>
+          <span>{backendOnline ? 'API' : 'Offline'}</span>
         </div>
 
         {/* Refresh Button */}

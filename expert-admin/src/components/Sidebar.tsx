@@ -17,6 +17,7 @@ import {
   LogOut,
   Shield,
   ChevronRight,
+  X,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -26,6 +27,8 @@ interface SidebarProps {
   pendingPayoutsCount: number;
   pendingReportsCount?: number;
   onLogout: () => void;
+  isOpen?: boolean;
+  onClose?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -35,6 +38,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   pendingPayoutsCount,
   pendingReportsCount = 0,
   onLogout,
+  isOpen = false,
+  onClose,
 }) => {
   const navigationGroups = [
     {
@@ -84,25 +89,49 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   return (
-    <aside className="w-64 bg-white border-r border-slate-200 flex flex-col justify-between h-screen sticky top-0 select-none">
-      {/* Top Branding */}
-      <div>
-        <div className="h-16 px-5 border-b border-slate-100 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-sm shadow-blue-500/20">
-              <Shield className="w-5 h-5" />
+    <>
+      {/* Mobile Backdrop */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden"
+          onClick={onClose}
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col justify-between h-screen select-none transform transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:translate-x-0 ${
+          isOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {/* Top Branding */}
+        <div>
+          <div className="h-16 px-5 border-b border-slate-100 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-sm shadow-blue-500/20">
+                <Shield className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="text-sm font-bold text-slate-900 tracking-tight block leading-none">
+                  ToxicFrnd Admin
+                </span>
+                <span className="text-[11px] text-slate-400 font-medium">Enterprise Console</span>
+              </div>
             </div>
-            <div>
-              <span className="text-sm font-bold text-slate-900 tracking-tight block leading-none">
-                ToxicFrnd Admin
+            <div className="flex items-center gap-1.5">
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                v1.0
               </span>
-              <span className="text-[11px] text-slate-400 font-medium">Enterprise Console</span>
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="p-1 text-slate-400 hover:text-slate-700 rounded-lg lg:hidden"
+                  aria-label="Close navigation"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-            v1.0
-          </span>
-        </div>
 
         {/* Navigation Groups */}
         <div className="px-3 py-4 space-y-6 overflow-y-auto max-h-[calc(100vh-140px)]">
@@ -120,7 +149,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   return (
                     <button
                       key={item.id}
-                      onClick={() => setCurrentTab(item.id)}
+                      onClick={() => {
+                        setCurrentTab(item.id);
+                        onClose?.();
+                      }}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all ${
                         isActive
                           ? 'bg-blue-50 text-blue-700 font-semibold shadow-xs'
@@ -170,6 +202,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 };

@@ -22,6 +22,7 @@ import { api } from './services/api';
 export const App: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(api.isAuthenticated());
   const [currentTab, setCurrentTab] = useState<string>('overview');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [backendOnline, setBackendOnline] = useState<boolean>(true);
@@ -137,6 +138,8 @@ export const App: React.FC = () => {
         pendingPayoutsCount={stats.pendingPayoutsCount}
         pendingReportsCount={stats.pendingReportsCount}
         onLogout={handleLogout}
+        isOpen={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
       />
 
       {/* Main Content Area */}
@@ -147,21 +150,22 @@ export const App: React.FC = () => {
           onRefresh={loadAllData}
           isRefreshing={isRefreshing}
           backendOnline={backendOnline}
+          onMenuClick={() => setMobileMenuOpen(true)}
         />
 
         {errorMessage && (
-          <div className="mx-8 mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between">
+          <div className="mx-4 sm:mx-8 mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-2">
             <span>{errorMessage}</span>
             <button
               onClick={loadAllData}
-              className="px-2.5 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold"
+              className="px-2.5 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold shrink-0"
             >
               Retry Connection
             </button>
           </div>
         )}
 
-        <main className="p-8 flex-1 overflow-y-auto">
+        <main className="p-4 sm:p-6 lg:p-8 flex-1 overflow-y-auto">
           {currentTab === 'overview' && (
             <Overview
               stats={stats}
