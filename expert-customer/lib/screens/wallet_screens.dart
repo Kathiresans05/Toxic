@@ -23,6 +23,7 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> {
 
   List<Map<String, dynamic>> _packs = [];
   bool _isLoadingPacks = true;
+  int _selectedIndex = 0;
 
   @override
   void initState() {
@@ -34,10 +35,19 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> {
     setState(() => _isLoadingPacks = true);
     final packs = await ApiService().getRechargePacks();
     if (!mounted) return;
+    int defaultIdx = packs.indexWhere((p) => p['popular'] == true);
+    if (defaultIdx < 0) defaultIdx = 0;
     setState(() {
       _packs = packs;
+      _selectedIndex = defaultIdx;
       _isLoadingPacks = false;
     });
+  }
+
+  String _formatMoney(double value) {
+    return value == value.roundToDouble()
+        ? value.toInt().toString()
+        : value.toStringAsFixed(2);
   }
 
   @override
@@ -51,6 +61,17 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> {
     final cardBg = isLight ? Colors.white : Theme.of(context).cardColor;
     final cardBorder = isLight ? const Color(0xFFEBD4BA) : Colors.white10;
 
+    final Map<String, dynamic>? selectedPack =
+        (_packs.isNotEmpty && _selectedIndex >= 0 && _selectedIndex < _packs.length)
+            ? _packs[_selectedIndex]
+            : null;
+    final double selectedAmount =
+        double.tryParse(selectedPack?['amount']?.toString() ?? '0') ?? 0.0;
+    final double selectedBonusPct =
+        double.tryParse(selectedPack?['bonusPercent']?.toString() ?? '0') ?? 0.0;
+    final double bonusAmount = (selectedAmount * selectedBonusPct) / 100.0;
+    final double totalCredit = selectedAmount + bonusAmount;
+
     return Scaffold(
       backgroundColor: scaffoldBg,
       appBar: AppBar(
@@ -61,6 +82,45 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> {
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Center(
+              child: InkWell(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const TransactionsScreen()),
+                  );
+                },
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.swap_vert_rounded, color: Colors.white, size: 15),
+                      SizedBox(width: 4),
+                      Text(
+                        'Transactions',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -118,7 +178,7 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20.0),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text('Recharge & Get More', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor)),
+              child: Text('Select Recharge Pack', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: textColor)),
             ),
           ),
           const SizedBox(height: 15),
@@ -153,12 +213,13 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> {
                         color: isLight ? _brandGreen : AppTheme.primary,
                         onRefresh: _loadRechargePacks,
                         child: GridView.count(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                           crossAxisCount: 2,
                           crossAxisSpacing: 14,
-                          mainAxisSpacing: 14,
+                          mainAxisSpacing: 16,
                           childAspectRatio: 1.5,
-                          children: _packs.map((pack) {
+                          children: List.generate(_packs.length, (index) {
+                            final pack = _packs[index];
                             final amount = double.tryParse(pack['amount']?.toString() ?? '0') ?? 0.0;
                             final bonusPct = double.tryParse(pack['bonusPercent']?.toString() ?? '0') ?? 0.0;
                             final isPopular = pack['popular'] == true;
@@ -170,63 +231,113 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> {
                               amount,
                               bonusLabel,
                               isPopular: isPopular,
+                              isSelected: index == _selectedIndex,
+                              onTap: () => setState(() => _selectedIndex = index),
                             );
-                          }).toList(),
+                          }),
                         ),
                       ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const TransactionsScreen()),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: isLight ? _brandGreen : AppTheme.primary,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+          if (selectedPack != null && selectedAmount > 0)
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              decoration: BoxDecoration(
+                color: isLight ? Colors.white.withValues(alpha: 0.72) : Theme.of(context).cardColor,
+                border: Border(
+                  top: BorderSide(color: cardBorder),
                 ),
-                child: Text('View Transactions', style: TextStyle(color: isLight ? Colors.white : Colors.black, fontWeight: FontWeight.bold, fontSize: 16)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.verified_rounded,
+                        size: 16,
+                        color: isLight ? _brandGreen : AppTheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          bonusAmount > 0
+                              ? 'You will get ₹${_formatMoney(totalCredit)} in wallet (+₹${_formatMoney(bonusAmount)} Bonus)'
+                              : '₹${_formatMoney(selectedAmount)} will be credited to your wallet',
+                          style: TextStyle(
+                            color: isLight ? _brandGreen : AppTheme.primary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => startRazorpayRecharge(context, selectedAmount),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isLight ? _brandGreen : AppTheme.primary,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                        elevation: 2,
+                      ),
+                      child: Text(
+                        'Proceed to Pay ₹${_formatMoney(selectedAmount)}',
+                        style: TextStyle(
+                          color: isLight ? Colors.white : Colors.black,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildRechargePack(BuildContext context, double amount, String bonus, {bool isPopular = false}) {
-    final priceStr = '₹${amount.toInt()}';
+  Widget _buildRechargePack(
+    BuildContext context,
+    double amount,
+    String bonus, {
+    bool isPopular = false,
+    bool isSelected = false,
+    required VoidCallback onTap,
+  }) {
+    final priceStr = '₹${_formatMoney(amount)}';
     final isLight = Theme.of(context).brightness == Brightness.light;
     final textColor = isLight ? _darkTeal : Colors.white;
 
     return GestureDetector(
-      onTap: () {
-        _startRazorpayRecharge(context, amount);
-      },
+      onTap: onTap,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Container(
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
             width: double.infinity,
             decoration: BoxDecoration(
-              color: isLight ? Colors.white : Theme.of(context).cardColor,
+              color: isSelected
+                  ? (isLight ? const Color(0xFFECFDF5) : AppTheme.primary.withValues(alpha: 0.14))
+                  : (isLight ? Colors.white : Theme.of(context).cardColor),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: isPopular
+                color: isSelected
                     ? (isLight ? _brandGreen : AppTheme.primary)
                     : (isLight ? const Color(0xFFEBD4BA) : Colors.white10),
-                width: isPopular ? 1.5 : 1,
+                width: isSelected ? 2 : 1,
               ),
               boxShadow: isLight ? [
                 BoxShadow(
-                  color: _brandGreen.withValues(alpha: 0.06),
-                  blurRadius: 8,
+                  color: _brandGreen.withValues(alpha: isSelected ? 0.12 : 0.05),
+                  blurRadius: isSelected ? 10 : 6,
                   offset: const Offset(0, 3),
                 )
               ] : null,
@@ -254,7 +365,17 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> {
                 ),
                 child: const Text('Popular', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
               ),
-            )
+            ),
+          if (isSelected)
+            Positioned(
+              top: 8,
+              left: 8,
+              child: Icon(
+                Icons.check_circle_rounded,
+                size: 18,
+                color: isLight ? _brandGreen : AppTheme.primary,
+              ),
+            ),
         ],
       ),
     );
