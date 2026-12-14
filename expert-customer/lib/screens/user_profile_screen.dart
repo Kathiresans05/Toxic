@@ -22,7 +22,20 @@ class UserProfileScreen extends StatelessWidget {
     final String name = (user['name'] != null && (user['name'] as String).trim().isNotEmpty)
         ? user['name']
         : (user['mobileNumber'] != null ? 'User (${user['mobileNumber']})' : 'ToxicFrnd User');
-    final String mobile = user['mobileNumber'] ?? user['email'] ?? '+91 --';
+    final String rawPhone =
+        (user['phoneNumber'] ?? user['mobileNumber'] ?? user['mobile'] ?? '')
+            .toString()
+            .trim();
+    final String rawEmail = (user['email'] ?? '').toString().trim();
+    final bool isSyntheticEmail =
+        rawEmail.endsWith('@expert.com') || rawEmail.endsWith('@toxicfrnd.app');
+    final String mobile = rawPhone.isNotEmpty
+        ? rawPhone
+        : (!isSyntheticEmail && rawEmail.isNotEmpty
+              ? rawEmail
+              : (isSyntheticEmail && rawEmail.contains('@')
+                    ? rawEmail.split('@').first
+                    : '+91 --'));
     final String referralCode = user['referralCode'] ?? 'N/A';
     final String role = user['role'] ?? 'CUSTOMER';
     final double walletBalance = double.tryParse(user['walletBalance']?.toString() ?? '0') ?? 0.0;
@@ -54,10 +67,6 @@ class UserProfileScreen extends StatelessWidget {
                         colors: [Color(0xFF0C4F3E), Color(0xFF073328)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                      ),
-                      borderRadius: const BorderRadius.only(
-                        bottomLeft: Radius.circular(32),
-                        bottomRight: Radius.circular(32),
                       ),
                       boxShadow: [
                         BoxShadow(
