@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:expert_customer/theme/app_theme.dart';
+import 'package:expert_customer/services/api_service.dart';
+import 'package:expert_customer/screens/call_screen.dart';
 
 // Referral Program Screen
 class ReferralProgramScreen extends StatelessWidget {
@@ -101,46 +104,229 @@ class NotificationsScreen extends StatelessWidget {
 }
 
 // Favorites Screen
-class FavoritesScreen extends StatelessWidget {
+class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
+
+  @override
+  State<FavoritesScreen> createState() => _FavoritesScreenState();
+}
+
+class _FavoritesScreenState extends State<FavoritesScreen> {
+  static const Color _bgWarmPeach = Color(0xFFFEE8D1);
+  static const Color _brandGreen = Color(0xFF0C4F3E);
+  static const Color _darkTeal = Color(0xFF0B3543);
+
+  bool _isLoading = true;
+  Set<String> _favoriteIds = {};
+  List<dynamic> _favoriteExperts = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFavorites();
+  }
+
+  Future<void> _loadFavorites() async {
+    setState(() => _isLoading = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedIds = prefs.getStringList('saved_favorite_expert_ids') ?? [];
+      final favSet = savedIds.toSet();
+      final allExperts = await ApiService().getOnlineExperts();
+      final matched = allExperts.where((e) {
+        final id = (e['id'] ?? e['userId'] ?? '').toString();
+        return id.isNotEmpty && favSet.contains(id);
+      }).toList();
+
+      if (!mounted) return;
+      setState(() {
+        _favoriteIds = favSet;
+        _favoriteExperts = matched;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _removeFavorite(String expertId) async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _favoriteIds.remove(expertId);
+      _favoriteExperts.removeWhere(
+        (e) => (e['id'] ?? e['userId'] ?? '').toString() == expertId,
+      );
+    });
+    await prefs.setStringList('saved_favorite_expert_ids', _favoriteIds.toList());
+  }
 
   @override
   Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
-    final textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
+    final textColor = isLight ? _darkTeal : Colors.white;
+    final cardBg = isLight ? Colors.white : Theme.of(context).cardColor;
+    final borderColor = isLight ? const Color(0xFFEBD4BA) : Colors.white10;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(title: const Text('My Favorites')),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(20),
-        itemCount: 2,
-        itemBuilder: (context, index) {
-          final names = ['Sarah Jenkins', 'Monica Geller'];
-          return Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: isLight ? AppTheme.lightCardBorder : Colors.white10),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    const CircleAvatar(child: Icon(Icons.person)),
-                    const SizedBox(width: 15),
-                    Text(names[index], style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textColor)),
-                  ],
-                ),
-                const Icon(Icons.favorite, color: Colors.red),
-              ],
-            ),
-          );
-        },
+      backgroundColor: isLight ? _bgWarmPeach : Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        backgroundColor: isLight ? _brandGreen : Colors.transparent,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text(
+          'My Favorites',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
       ),
+      body: _isLoading
+          ? Center(
+              child: CircularProgressIndicator(
+                color: isLight ? _brandGreen : AppTheme.primary,
+              ),
+            )
+          : _favoriteExperts.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(22),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE11D48).withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.favorite_border_rounded,
+                            size: 46,
+                            color: Color(0xFFE11D48),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'No Saved Favorites Yet',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: textColor,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Tap the heart icon on any expert to save them to your favorites list.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: isLight ? const Color(0xFF5A6D72) : Colors.grey,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : RefreshIndicator(
+                  color: isLight ? _brandGreen : AppTheme.primary,
+                  onRefresh: _loadFavorites,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _favoriteExperts.length,
+                    itemBuilder: (context, index) {
+                      final expert = _favoriteExperts[index];
+                      final expertId = (expert['id'] ?? expert['userId'] ?? '').toString();
+                      final name = (expert['fullName'] ?? expert['name'] ?? 'Creator').toString();
+                      final headline = (expert['headline'] ?? 'Creator & Consultant').toString();
+                      final avatarUrl = (expert['avatarUrl'] ?? '').toString();
+                      final audioRate = double.tryParse(expert['audioRatePerMin']?.toString() ?? '5') ?? 5.0;
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: borderColor),
+                          boxShadow: isLight
+                              ? [
+                                  BoxShadow(
+                                    color: _brandGreen.withValues(alpha: 0.06),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 26,
+                              backgroundColor: _brandGreen.withValues(alpha: 0.12),
+                              backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
+                              child: avatarUrl.isEmpty
+                                  ? Text(
+                                      name.isNotEmpty ? name[0].toUpperCase() : 'C',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: _brandGreen,
+                                        fontSize: 18,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    name,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: textColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    headline,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: isLight ? const Color(0xFF5A6D72) : Colors.grey,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => CallScreen(
+                                      expertName: name,
+                                      expertId: expertId,
+                                      pricePerMinute: audioRate,
+                                      callType: 'audio',
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.call_rounded, color: _brandGreen),
+                              tooltip: 'Call',
+                            ),
+                            IconButton(
+                              onPressed: () => _removeFavorite(expertId),
+                              icon: const Icon(Icons.favorite, color: Color(0xFFE11D48)),
+                              tooltip: 'Remove Favorite',
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
     );
   }
 }
