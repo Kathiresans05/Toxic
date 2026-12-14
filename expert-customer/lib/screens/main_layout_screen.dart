@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:expert_customer/screens/home_screen.dart';
 import 'package:expert_customer/screens/dashboard_screens.dart'; // For SearchExpertsScreen
 import 'package:expert_customer/screens/activity_screen.dart'; // For Call History & Favorites
@@ -42,7 +43,13 @@ class _MainLayoutScreenState extends State<MainLayoutScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final navBg = Theme.of(context).scaffoldBackgroundColor;
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
       backgroundColor: navBg,
       body: IndexedStack(
         index: _currentIndex,
@@ -104,6 +111,7 @@ class _MainLayoutScreenState extends State<MainLayoutScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

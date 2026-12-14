@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:expert_customer/theme/app_theme.dart';
 import 'package:expert_customer/screens/onboarding_screens.dart';
@@ -7,6 +8,13 @@ import 'package:expert_customer/providers/theme_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+    ),
+  );
   
   // Custom error handler to prevent blank grey screens in release mode
   ErrorWidget.builder = (FlutterErrorDetails details) {
