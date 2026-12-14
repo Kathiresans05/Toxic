@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:expert_customer/theme/app_theme.dart';
+import 'package:expert_customer/providers/auth_provider.dart';
 import 'package:expert_customer/services/api_service.dart';
 import 'package:expert_customer/screens/call_screen.dart';
 
@@ -8,53 +11,158 @@ import 'package:expert_customer/screens/call_screen.dart';
 class ReferralProgramScreen extends StatelessWidget {
   const ReferralProgramScreen({super.key});
 
+  static const Color _bgWarmPeach = Color(0xFFFEE8D1);
+  static const Color _brandGreen = Color(0xFF0C4F3E);
+  static const Color _darkTeal = Color(0xFF0B3543);
+
   @override
   Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
-    final textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
+    final textColor = isLight ? _darkTeal : Colors.white;
+    final user = Provider.of<AuthProvider>(context).user ?? {};
+    final String rawCode = (user['referralCode'] ?? '').toString().trim();
+    final String userId = (user['id'] ?? '').toString().replaceAll('-', '');
+    final String referralCode = rawCode.isNotEmpty
+        ? rawCode
+        : (userId.length >= 6 ? 'TF-${userId.substring(0, 6).toUpperCase()}' : 'TOXICFRND');
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(title: const Text('Refer & Earn')),
-      body: Padding(
+      backgroundColor: isLight ? _bgWarmPeach : Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        backgroundColor: isLight ? _brandGreen : Colors.transparent,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text(
+          'Refer & Earn',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.card_giftcard, size: 100, color: AppTheme.primary),
-            const SizedBox(height: 30),
-            Text('Invite Friends & Family', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: textColor)),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                gradient: isLight
+                    ? const LinearGradient(
+                        colors: [Color(0xFF072B20), _brandGreen, _darkTeal],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      )
+                    : null,
+                color: isLight ? null : AppTheme.primary.withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+                boxShadow: isLight
+                    ? [
+                        BoxShadow(
+                          color: _brandGreen.withValues(alpha: 0.25),
+                          blurRadius: 18,
+                          offset: const Offset(0, 8),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Icon(
+                Icons.card_giftcard_rounded,
+                size: 64,
+                color: isLight ? const Color(0xFFFFD166) : AppTheme.primary,
+              ),
+            ),
+            const SizedBox(height: 28),
+            Text(
+              'Invite Friends & Earn',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: textColor),
+            ),
             const SizedBox(height: 10),
             Text(
-              'Share your code. If they register, you both get bonuses directly into your wallets!',
+              'Share your ToxicFrnd invite code with friends. When they join and recharge, you earn wallet rewards!',
               textAlign: TextAlign.center,
-              style: TextStyle(color: isLight ? Colors.grey.shade600 : Colors.grey),
+              style: TextStyle(
+                color: isLight ? const Color(0xFF5A6D72) : Colors.grey,
+                fontSize: 14,
+                height: 1.5,
+              ),
             ),
             const SizedBox(height: 30),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 15),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: isLight ? AppTheme.lightCardBorder : Colors.white10),
+                color: isLight ? Colors.white : Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: isLight ? _brandGreen.withValues(alpha: 0.35) : Colors.white10,
+                  width: 1.4,
+                ),
+                boxShadow: isLight
+                    ? [
+                        BoxShadow(
+                          color: _brandGreen.withValues(alpha: 0.06),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : null,
               ),
-              child: const Text(
-                'CTX-SHARE2026',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: 2, color: AppTheme.primary),
+              child: Column(
+                children: [
+                  Text(
+                    'YOUR INVITE CODE',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
+                      color: isLight ? const Color(0xFF5A6D72) : Colors.grey,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    referralCode,
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 2.5,
+                      color: isLight ? _brandGreen : AppTheme.primary,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 40),
+            const SizedBox(height: 32),
             SizedBox(
               width: double.infinity,
-              height: 55,
-              child: ElevatedButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Referral code copied to clipboard!')),
-                  );
+              height: 54,
+              child: ElevatedButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: referralCode));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Invite code "$referralCode" copied!'),
+                      ),
+                    );
+                  }
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary),
-                child: const Text('Copy Referral Code', style: TextStyle(color: Colors.white, fontSize: 16)),
+                icon: Icon(
+                  Icons.copy_rounded,
+                  color: isLight ? Colors.white : Colors.black,
+                ),
+                label: Text(
+                  'Copy Invite Code',
+                  style: TextStyle(
+                    color: isLight ? Colors.white : Colors.black,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isLight ? _brandGreen : AppTheme.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                ),
               ),
             ),
           ],
