@@ -179,33 +179,40 @@ class NotificationsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLight = Theme.of(context).brightness == Brightness.light;
-    final textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
+    final textColor = isLight ? const Color(0xFF0B3543) : Colors.white;
+    const brandGreen = Color(0xFF0C4F3E);
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('Notifications')),
-      body: ListView.builder(
+      body: ListView(
         padding: const EdgeInsets.all(20),
-        itemCount: 3,
-        itemBuilder: (context, index) {
-          final titles = ['Call Request Accepted', 'Wallet Top-up Successful', 'Welcome to ToxicFrnd!'];
-          final subs = ['Your session with Sarah was accepted.', '₹500 has been credited to your balance.', 'Get matching with verified experts today.'];
-          return Container(
+        children: [
+          Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(15),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: isLight ? AppTheme.lightCardBorder : Colors.white10),
             ),
             child: ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const CircleAvatar(backgroundColor: AppTheme.primary, child: Icon(Icons.notifications, color: Colors.white)),
-              title: Text(titles[index], style: TextStyle(fontWeight: FontWeight.bold, color: textColor)),
-              subtitle: Text(subs[index], style: TextStyle(color: isLight ? Colors.grey.shade600 : Colors.grey)),
+              leading: CircleAvatar(
+                backgroundColor: isLight ? brandGreen : AppTheme.primary,
+                child: const Icon(Icons.notifications_active_rounded, color: Colors.white),
+              ),
+              title: Text(
+                'Welcome to ToxicFrnd!',
+                style: TextStyle(fontWeight: FontWeight.bold, color: textColor),
+              ),
+              subtitle: Text(
+                'Connect with verified creators anytime for voice & video calls.',
+                style: TextStyle(color: isLight ? AppTheme.lightTextSecondary : Colors.grey),
+              ),
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }

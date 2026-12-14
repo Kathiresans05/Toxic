@@ -19,12 +19,12 @@ class AppTheme {
   static const Color darkCardColor = Color(0xFF1E293B);
   static const Color darkCardBorder = Color(0xFF334155);
 
-  // Light Theme Colors (Ultra-Clean Modern Slate: #F8FAFC)
-  static const Color lightBackground = Color(0xFFF8FAFC);
+  // Light Theme Colors (ToxicFrnd Signature Warm Peach & Deep Emerald)
+  static const Color lightBackground = Color(0xFFFEE8D1);
   static const Color lightCardColor = Color(0xFFFFFFFF);
-  static const Color lightCardBorder = Color(0xFFE2E8F0);
-  static const Color lightTextPrimary = Color(0xFF0F172A);
-  static const Color lightTextSecondary = Color(0xFF64748B);
+  static const Color lightCardBorder = Color(0xFFEBD4BA);
+  static const Color lightTextPrimary = Color(0xFF0B3543);
+  static const Color lightTextSecondary = Color(0xFF5A6D72);
 
   // Legacy Fallbacks
   static const Color background = darkBackground;
@@ -67,11 +67,12 @@ class AppTheme {
         onSurface: lightTextPrimary,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Color(0xFF0C4F3E),
+        foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-        iconTheme: IconThemeData(color: lightTextPrimary),
-        titleTextStyle: TextStyle(color: lightTextPrimary, fontSize: 18, fontWeight: FontWeight.bold),
+        iconTheme: IconThemeData(color: Colors.white),
+        titleTextStyle: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
       ),
     );
   }
