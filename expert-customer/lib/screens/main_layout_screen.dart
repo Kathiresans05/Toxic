@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:expert_customer/providers/auth_provider.dart';
 import 'package:expert_customer/screens/home_screen.dart';
 import 'package:expert_customer/screens/dashboard_screens.dart'; // For SearchExpertsScreen
 import 'package:expert_customer/screens/activity_screen.dart'; // For Call History & Favorites
@@ -35,6 +37,8 @@ class _MainLayoutScreenState extends State<MainLayoutScreen> {
     });
     if (index == 2) {
       _activityKey.currentState?.reload();
+    } else if (index == 3) {
+      Provider.of<AuthProvider>(context, listen: false).refreshProfile();
     }
   }
 

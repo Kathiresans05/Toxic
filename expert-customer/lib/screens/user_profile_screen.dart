@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:expert_customer/theme/app_theme.dart';
 import 'package:expert_customer/providers/auth_provider.dart';
-import 'package:expert_customer/providers/theme_provider.dart';
 import 'package:expert_customer/screens/wallet_screens.dart';
 import 'package:expert_customer/screens/transactions_screen.dart';
 import 'package:expert_customer/screens/profile_screens.dart';
@@ -15,8 +14,7 @@ class UserProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
-    final themeProvider = Provider.of<ThemeProvider>(context);
-    final isDark = themeProvider.isDarkMode;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final user = authProvider.user ?? {};
     final String name = (user['name'] != null && (user['name'] as String).trim().isNotEmpty)
@@ -54,8 +52,12 @@ class UserProfileScreen extends StatelessWidget {
             ),
           ),
           SafeArea(
-            child: SingleChildScrollView(
-              child: Column(
+            child: RefreshIndicator(
+              color: const Color(0xFF0C4F3E),
+              onRefresh: () => authProvider.refreshProfile(),
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Column(
                 children: [
                   // Top Executive Header Card in Deep Emerald Green
                   Container(
@@ -157,40 +159,6 @@ class UserProfileScreen extends StatelessWidget {
                                     ),
                                   ),
                                 ],
-                              ),
-                            ),
-                            Container(
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.12),
-                                shape: BoxShape.circle,
-                              ),
-                              child: IconButton(
-                                icon: Icon(
-                                  isDark ? Icons.wb_sunny_rounded : Icons.nightlight_round,
-                                  color: const Color(0xFFE5A93B),
-                                  size: 20,
-                                ),
-                                tooltip: 'Switch Theme',
-                                onPressed: () {
-                                  themeProvider.toggleTheme();
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.12),
-                                shape: BoxShape.circle,
-                              ),
-                              child: IconButton(
-                                icon: const Icon(Icons.refresh_rounded, color: Colors.white, size: 20),
-                                tooltip: 'Refresh Profile',
-                                onPressed: () {
-                                  authProvider.refreshProfile();
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Profile refreshed from database')),
-                                  );
-                                },
                               ),
                             ),
                           ],
@@ -433,39 +401,6 @@ class UserProfileScreen extends StatelessWidget {
                               Navigator.push(context, MaterialPageRoute(builder: (context) => const LanguageSelectionScreen()));
                             },
                           ),
-                          _buildDivider(isDark),
-                          // Theme Switch Tile inside Card
-                          ListTile(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                            leading: Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF0C4F3E).withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(
-                                isDark ? Icons.brightness_2_outlined : Icons.wb_sunny_outlined,
-                                color: const Color(0xFF0C4F3E),
-                                size: 20,
-                              ),
-                            ),
-                            title: Text(
-                              'App Theme',
-                              style: TextStyle(color: textColor, fontSize: 15, fontWeight: FontWeight.w700),
-                            ),
-                            subtitle: Text(
-                              isDark ? 'Dark Mode (Active)' : 'Light Cream Mode (Active)',
-                              style: TextStyle(color: isDark ? Colors.grey : const Color(0xFF64748B), fontSize: 12),
-                            ),
-                            trailing: Switch(
-                              value: !isDark,
-                              activeColor: const Color(0xFF0C4F3E),
-                              onChanged: (val) {
-                                themeProvider.toggleTheme();
-                              },
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -509,6 +444,7 @@ class UserProfileScreen extends StatelessWidget {
                   const SizedBox(height: 32),
                 ],
               ),
+            ),
             ),
           ),
         ],
