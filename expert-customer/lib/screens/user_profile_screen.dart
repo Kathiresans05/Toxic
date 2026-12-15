@@ -36,8 +36,6 @@ class UserProfileScreen extends StatelessWidget {
               : (isSyntheticEmail && rawEmail.contains('@')
                     ? rawEmail.split('@').first
                     : '+91 --'));
-    final String referralCode = user['referralCode'] ?? 'N/A';
-    final String role = user['role'] ?? 'CUSTOMER';
     final double walletBalance = double.tryParse(user['walletBalance']?.toString() ?? '0') ?? 0.0;
 
     final bool isVip = user['isVip'] == true;
@@ -338,7 +336,12 @@ class UserProfileScreen extends StatelessWidget {
                             iconColor: iconColor,
                             titleColor: textColor,
                             onTap: () {
-                              _showProfileDetailsDialog(context, name, mobile, referralCode, role, walletBalance);
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const MyProfileDetailsScreen(),
+                                ),
+                              );
                             },
                           ),
                           _buildDivider(isDark),
@@ -561,62 +564,6 @@ class UserProfileScreen extends StatelessWidget {
         size: 14,
       ),
       onTap: onTap,
-    );
-  }
-
-  void _showProfileDetailsDialog(
-    BuildContext context,
-    String name,
-    String mobile,
-    String referralCode,
-    String role,
-    double walletBalance,
-  ) {
-    final textColor = Theme.of(context).colorScheme.onSurface;
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        title: Text('My Profile Details', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildDetailRow(context, 'Name:', name),
-            const SizedBox(height: 10),
-            _buildDetailRow(context, 'Mobile / Email:', mobile),
-            const SizedBox(height: 10),
-            _buildDetailRow(context, 'Role:', role),
-            const SizedBox(height: 10),
-            _buildDetailRow(context, 'Referral Code:', referralCode),
-            const SizedBox(height: 10),
-            _buildDetailRow(context, 'Wallet Balance:', '₹ ${walletBalance.toStringAsFixed(2)}'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close', style: TextStyle(color: Color(0xFF0C4F3E), fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDetailRow(BuildContext context, String label, String value) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = Theme.of(context).colorScheme.onSurface;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: TextStyle(color: isDark ? Colors.grey : AppTheme.lightTextSecondary, fontWeight: FontWeight.w500)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(value, style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-        ),
-      ],
     );
   }
 

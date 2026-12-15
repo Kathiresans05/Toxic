@@ -6,6 +6,281 @@ import 'package:expert_customer/theme/app_theme.dart';
 import 'package:expert_customer/providers/auth_provider.dart';
 import 'package:expert_customer/services/api_service.dart';
 import 'package:expert_customer/screens/call_screen.dart';
+import 'package:expert_customer/screens/wallet_screens.dart';
+
+// Customer Full-Page Profile Details Screen
+class MyProfileDetailsScreen extends StatelessWidget {
+  const MyProfileDetailsScreen({super.key});
+
+  static const Color _bgWarmPeach = Color(0xFFFEE8D1);
+  static const Color _brandGreen = Color(0xFF0C4F3E);
+  static const Color _darkTeal = Color(0xFF0B3543);
+
+  @override
+  Widget build(BuildContext context) {
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final textColor = isLight ? _darkTeal : Colors.white;
+    final cardBg = isLight ? Colors.white : Theme.of(context).cardColor;
+    final borderColor = isLight ? const Color(0xFFEBD4BA) : Colors.white10;
+
+    final user = Provider.of<AuthProvider>(context).user ?? {};
+    final String name = (user['name'] != null && user['name'].toString().trim().isNotEmpty)
+        ? user['name'].toString().trim()
+        : 'ToxicFrnd Member';
+    final String rawPhone =
+        (user['phoneNumber'] ?? user['mobileNumber'] ?? user['mobile'] ?? '')
+            .toString()
+            .trim();
+    final String rawEmail = (user['email'] ?? '').toString().trim();
+    final bool isSyntheticEmail =
+        rawEmail.endsWith('@expert.com') || rawEmail.endsWith('@toxicfrnd.app');
+    final String contact = rawPhone.isNotEmpty
+        ? rawPhone
+        : (!isSyntheticEmail && rawEmail.isNotEmpty
+              ? rawEmail
+              : (isSyntheticEmail && rawEmail.contains('@')
+                    ? rawEmail.split('@').first
+                    : '+91 --'));
+
+    final String rawCode = (user['referralCode'] ?? '').toString().trim();
+    final String userId = (user['id'] ?? '').toString().replaceAll('-', '');
+    final String inviteCode = rawCode.isNotEmpty
+        ? rawCode
+        : (userId.length >= 6 ? 'TF-${userId.substring(0, 6).toUpperCase()}' : 'TOXICFRND');
+
+    final double walletBalance =
+        double.tryParse(user['walletBalance']?.toString() ?? '0') ?? 0.0;
+    final bool isVip = user['isVip'] == true;
+
+    return Scaffold(
+      backgroundColor: isLight ? _bgWarmPeach : Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        backgroundColor: isLight ? _brandGreen : Colors.transparent,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text(
+          'My Profile',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            // Hero Avatar & Name Card
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 20),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: borderColor),
+                boxShadow: isLight
+                    ? [
+                        BoxShadow(
+                          color: _brandGreen.withValues(alpha: 0.07),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 82,
+                    height: 82,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF072B20), _brandGreen, _darkTeal],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFFFD166), width: 2.2),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      name.isNotEmpty ? name[0].toUpperCase() : 'T',
+                      style: const TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    name,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: textColor,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: isVip
+                          ? const Color(0xFFFFF7E6)
+                          : _brandGreen.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: isVip
+                            ? const Color(0xFFFFB800)
+                            : _brandGreen.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Text(
+                      isVip ? '👑 ToxicFrnd VIP Member' : '✓ Verified ToxicFrnd Member',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: isVip ? const Color(0xFFB45309) : _brandGreen,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // Account Information Card
+            Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: borderColor),
+                boxShadow: isLight
+                    ? [
+                        BoxShadow(
+                          color: _brandGreen.withValues(alpha: 0.06),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Column(
+                children: [
+                  _buildInfoTile(
+                    context: context,
+                    icon: Icons.person_outline_rounded,
+                    label: 'Full Name',
+                    value: name,
+                    isLight: isLight,
+                    textColor: textColor,
+                  ),
+                  Divider(height: 1, color: borderColor),
+                  _buildInfoTile(
+                    context: context,
+                    icon: Icons.phone_android_rounded,
+                    label: 'Mobile Number',
+                    value: contact,
+                    isLight: isLight,
+                    textColor: textColor,
+                  ),
+                  Divider(height: 1, color: borderColor),
+                  _buildInfoTile(
+                    context: context,
+                    icon: Icons.account_balance_wallet_outlined,
+                    label: 'Wallet Balance',
+                    value: '₹ ${walletBalance.toStringAsFixed(2)}',
+                    valueColor: isLight ? _brandGreen : AppTheme.primary,
+                    isLight: isLight,
+                    textColor: textColor,
+                    trailing: TextButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const WalletHomeScreen()),
+                        );
+                      },
+                      child: Text(
+                        'Recharge',
+                        style: TextStyle(
+                          color: isLight ? _brandGreen : AppTheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Divider(height: 1, color: borderColor),
+                  _buildInfoTile(
+                    context: context,
+                    icon: Icons.card_giftcard_rounded,
+                    label: 'Invite Code',
+                    value: inviteCode,
+                    isLight: isLight,
+                    textColor: textColor,
+                    trailing: IconButton(
+                      icon: Icon(
+                        Icons.copy_rounded,
+                        size: 20,
+                        color: isLight ? _brandGreen : AppTheme.primary,
+                      ),
+                      tooltip: 'Copy Invite Code',
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: inviteCode));
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Invite code "$inviteCode" copied!')),
+                          );
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoTile({
+    required BuildContext context,
+    required IconData icon,
+    required String label,
+    required String value,
+    required bool isLight,
+    required Color textColor,
+    Color? valueColor,
+    Widget? trailing,
+  }) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+      leading: Container(
+        padding: const EdgeInsets.all(9),
+        decoration: BoxDecoration(
+          color: _brandGreen.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(icon, size: 20, color: isLight ? _brandGreen : AppTheme.primary),
+      ),
+      title: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          color: isLight ? const Color(0xFF5A6D72) : Colors.grey,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      subtitle: Text(
+        value,
+        style: TextStyle(
+          fontSize: 15.5,
+          fontWeight: FontWeight.bold,
+          color: valueColor ?? textColor,
+        ),
+      ),
+      trailing: trailing,
+    );
+  }
+}
 
 // Referral Program Screen
 class ReferralProgramScreen extends StatelessWidget {
