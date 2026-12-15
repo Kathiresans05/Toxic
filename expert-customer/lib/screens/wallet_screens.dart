@@ -697,8 +697,9 @@ void startRazorpayRecharge(BuildContext context, double amount) async {
     });
 
     // 3. Open Razorpay checkout options
+    final String activeKeyId = (orderData['razorpayKeyId'] ?? AppConstants.razorpayKeyId).toString();
     var options = {
-      'key': AppConstants.razorpayKeyId,
+      'key': activeKeyId,
       'amount': (amount * 100).toInt(),
       'name': 'ToxicFrnd',
       'description': 'Wallet Top-up',

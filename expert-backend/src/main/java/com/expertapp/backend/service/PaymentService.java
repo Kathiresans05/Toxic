@@ -8,6 +8,8 @@ import com.expertapp.backend.entity.User;
 import com.expertapp.backend.repository.RechargePackRepository;
 import com.expertapp.backend.repository.TransactionRepository;
 import com.expertapp.backend.repository.UserRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.codec.digest.HmacUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +19,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -30,6 +39,10 @@ public class PaymentService {
     private final TransactionRepository transactionRepository;
     private final UserRepository userRepository;
     private final RechargePackRepository rechargePackRepository;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(15))
+            .build();
 
     @Value("${app.payment.razorpay.key-id:rzp_test_placeholder}")
     private String razorpayKeyId;
@@ -57,11 +70,24 @@ public class PaymentService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
 
-        String orderId = "order_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+        String resolvedCurrency = (currency != null && !currency.isBlank()) ? currency : "INR";
         String referenceId = "TXN_" + System.currentTimeMillis();
+        String orderId;
+
+        boolean hasRealKeys = razorpayKeyId != null && !razorpayKeyId.isBlank()
+                && !razorpayKeyId.contains("placeholder")
+                && razorpayKeySecret != null && !razorpayKeySecret.isBlank()
+                && !razorpayKeySecret.contains("placeholder");
+
+        if (hasRealKeys) {
+            orderId = createRazorpayRemoteOrder(amount, resolvedCurrency, referenceId);
+        } else {
+            orderId = "order_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+            log.warn("Using placeholder orderId {} because Razorpay keys are not configured", orderId);
+        }
 
         Transaction transaction = new Transaction(referenceId, user, amount, "RAZORPAY", TransactionType.WALLET_RECHARGE);
-        transaction.setCurrency(currency != null ? currency : "INR");
+        transaction.setCurrency(resolvedCurrency);
         transaction.setGatewayOrderId(orderId);
         transaction.setStatus(PaymentStatus.PENDING);
         transactionRepository.save(transaction);
@@ -71,9 +97,52 @@ public class PaymentService {
         response.put("orderId", orderId);
         response.put("referenceId", referenceId);
         response.put("amount", amount);
-        response.put("currency", currency != null ? currency : "INR");
+        response.put("currency", resolvedCurrency);
         response.put("razorpayKeyId", razorpayKeyId);
         return response;
+    }
+
+    private String createRazorpayRemoteOrder(BigDecimal amount, String currency, String receipt) {
+        try {
+            long amountInPaise = amount.multiply(new BigDecimal("100"))
+                    .setScale(0, RoundingMode.HALF_UP)
+                    .longValueExact();
+            Map<String, Object> payload = Map.of(
+                    "amount", amountInPaise,
+                    "currency", currency,
+                    "receipt", receipt
+            );
+            String jsonBody = objectMapper.writeValueAsString(payload);
+            String auth = Base64.getEncoder().encodeToString(
+                    (razorpayKeyId + ":" + razorpayKeySecret).getBytes(StandardCharsets.UTF_8)
+            );
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.razorpay.com/v1/orders"))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Authorization", "Basic " + auth)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                log.error("Razorpay order API failed ({}): {}", response.statusCode(), response.body());
+                throw new IllegalStateException("Razorpay order creation failed with status " + response.statusCode());
+            }
+            JsonNode root = objectMapper.readTree(response.body());
+            String rzpOrderId = root.path("id").asText("");
+            if (rzpOrderId.isBlank()) {
+                throw new IllegalStateException("Razorpay order response missing id");
+            }
+            log.info("Created real Razorpay order {} for amount {} {}", rzpOrderId, amount, currency);
+            return rzpOrderId;
+        } catch (IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Error calling Razorpay Orders API: {}", e.getMessage(), e);
+            throw new IllegalStateException("Unable to create Razorpay order: " + e.getMessage(), e);
+        }
     }
 
     /**
