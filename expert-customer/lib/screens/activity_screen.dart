@@ -85,7 +85,9 @@ class ActivityScreenState extends State<ActivityScreen> with SingleTickerProvide
         _favoriteIds.add(expertId);
       }
     });
-    await prefs.setStringList('saved_favorite_expert_ids', _favoriteIds.toList());
+    final updated = _favoriteIds.toList();
+    await prefs.setStringList('saved_favorite_expert_ids', updated);
+    await _apiService.updateFavorites(updated);
   }
 
   @override

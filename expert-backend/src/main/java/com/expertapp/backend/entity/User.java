@@ -43,6 +43,12 @@ public class User {
     @Column(name = "wallet_balance", precision = 12, scale = 2)
     private java.math.BigDecimal walletBalance = java.math.BigDecimal.ZERO;
 
+    @Column(name = "preferred_languages", columnDefinition = "TEXT")
+    private String preferredLanguages;
+
+    @Column(name = "favorite_expert_ids", columnDefinition = "TEXT")
+    private String favoriteExpertIds;
+
     @Column(name = "created_at", updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -102,4 +108,10 @@ public class User {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public String getPreferredLanguages() { return preferredLanguages; }
+    public void setPreferredLanguages(String preferredLanguages) { this.preferredLanguages = preferredLanguages; }
+
+    public String getFavoriteExpertIds() { return favoriteExpertIds; }
+    public void setFavoriteExpertIds(String favoriteExpertIds) { this.favoriteExpertIds = favoriteExpertIds; }
 }

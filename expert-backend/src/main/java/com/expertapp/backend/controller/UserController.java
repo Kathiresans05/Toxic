@@ -36,12 +36,10 @@ public class UserController {
         this.payoutRequestRepository = payoutRequestRepository;
     }
 
-    @GetMapping("/profile")
-    @Operation(summary = "Get current authenticated user profile")
-    public ResponseEntity<?> getProfile() {
+    private Optional<User> resolveAuthenticatedUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated()) {
-            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+            return Optional.empty();
         }
         UUID userId = null;
         if (auth.getPrincipal() instanceof UserPrincipal up) {
@@ -59,14 +57,79 @@ public class UserController {
                 userOpt = userRepository.findByPhoneNumber(auth.getName());
             }
         }
-        return userOpt.map(user -> ResponseEntity.ok(Map.of(
+        return userOpt;
+    }
+
+    private List<String> parseCsv(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(raw.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .distinct()
+                .toList();
+    }
+
+    private String toCsv(Object rawList) {
+        if (!(rawList instanceof List<?> items)) {
+            return "";
+        }
+        return items.stream()
+                .filter(java.util.Objects::nonNull)
+                .map(Object::toString)
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .distinct()
+                .collect(java.util.stream.Collectors.joining(","));
+    }
+
+    @GetMapping("/profile")
+    @Operation(summary = "Get current authenticated user profile")
+    public ResponseEntity<?> getProfile() {
+        Optional<User> userOpt = resolveAuthenticatedUser();
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+        User user = userOpt.get();
+        return ResponseEntity.ok(Map.of(
                 "id", user.getId().toString(),
                 "fullName", user.getFullName() != null ? user.getFullName() : "User",
                 "email", user.getEmail() != null ? user.getEmail() : "",
                 "phoneNumber", user.getPhoneNumber() != null ? user.getPhoneNumber() : "",
                 "role", user.getRole().name(),
-                "walletBalance", user.getWalletBalance() != null ? user.getWalletBalance() : java.math.BigDecimal.ZERO
-        ))).orElse(ResponseEntity.notFound().build());
+                "walletBalance", user.getWalletBalance() != null ? user.getWalletBalance() : java.math.BigDecimal.ZERO,
+                "preferredLanguages", parseCsv(user.getPreferredLanguages()),
+                "favoriteExpertIds", parseCsv(user.getFavoriteExpertIds())
+        ));
+    }
+
+    @PutMapping("/preferences")
+    @Operation(summary = "Save customer preferred languages to database")
+    public ResponseEntity<?> updatePreferences(@RequestBody Map<String, Object> body) {
+        Optional<User> userOpt = resolveAuthenticatedUser();
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+        User user = userOpt.get();
+        String csv = toCsv(body.get("preferredLanguages"));
+        user.setPreferredLanguages(csv);
+        userRepository.save(user);
+        return ResponseEntity.ok(Map.of("preferredLanguages", parseCsv(csv)));
+    }
+
+    @PutMapping("/favorites")
+    @Operation(summary = "Save customer favorite expert IDs to database")
+    public ResponseEntity<?> updateFavorites(@RequestBody Map<String, Object> body) {
+        Optional<User> userOpt = resolveAuthenticatedUser();
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+        User user = userOpt.get();
+        String csv = toCsv(body.get("favoriteExpertIds"));
+        user.setFavoriteExpertIds(csv);
+        userRepository.save(user);
+        return ResponseEntity.ok(Map.of("favoriteExpertIds", parseCsv(csv)));
     }
 
     @GetMapping("/banners")

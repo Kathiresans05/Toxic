@@ -547,7 +547,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         (e) => (e['id'] ?? e['userId'] ?? '').toString() == expertId,
       );
     });
-    await prefs.setStringList('saved_favorite_expert_ids', _favoriteIds.toList());
+    final updated = _favoriteIds.toList();
+    await prefs.setStringList('saved_favorite_expert_ids', updated);
+    await ApiService().updateFavorites(updated);
   }
 
   @override

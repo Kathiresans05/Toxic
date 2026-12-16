@@ -269,5 +269,29 @@ class ApiService {
       return [];
     }
   }
+
+  Future<bool> updatePreferredLanguages(List<String> languages) async {
+    try {
+      final response = await _dio.put('/users/preferences', data: {
+        'preferredLanguages': languages,
+      });
+      return response.statusCode == 200;
+    } catch (e) {
+      print('Update Preferred Languages Error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> updateFavorites(List<String> favoriteExpertIds) async {
+    try {
+      final response = await _dio.put('/users/favorites', data: {
+        'favoriteExpertIds': favoriteExpertIds,
+      });
+      return response.statusCode == 200;
+    } catch (e) {
+      print('Update Favorites Error: $e');
+      return false;
+    }
+  }
 }
 

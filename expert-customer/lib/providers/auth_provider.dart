@@ -82,6 +82,7 @@ class AuthProvider extends ChangeNotifier {
         await prefs.setString('auth_token', _token!);
         await prefs.setString('user_id', _user!['id']);
 
+        await refreshProfile();
         _socketService.connect(_user!['id']);
 
         _isLoading = false;
@@ -144,6 +145,7 @@ class AuthProvider extends ChangeNotifier {
         await prefs.setString('auth_token', _token!);
         await prefs.setString('user_id', _user!['id']);
 
+        await refreshProfile();
         _socketService.connect(_user!['id']);
 
         _isLoading = false;
@@ -200,6 +202,8 @@ class AuthProvider extends ChangeNotifier {
     await prefs.remove('auth_token');
     await prefs.remove('user_id');
     await prefs.remove('local_call_history');
+    await prefs.remove('saved_favorite_expert_ids');
+    await prefs.remove('preferred_languages');
     _apiService.client.options.headers.remove('Authorization');
     _socketService.disconnect();
     notifyListeners();
@@ -214,6 +218,23 @@ class AuthProvider extends ChangeNotifier {
           ...updatedUser,
           'name': updatedUser['fullName'] ?? _user?['name'],
         };
+        final prefs = await SharedPreferences.getInstance();
+        if (updatedUser['preferredLanguages'] is List) {
+          final langs = (updatedUser['preferredLanguages'] as List)
+              .map((e) => e.toString())
+              .where((s) => s.isNotEmpty)
+              .toList();
+          if (langs.isNotEmpty) {
+            await prefs.setStringList('preferred_languages', langs);
+          }
+        }
+        if (updatedUser['favoriteExpertIds'] is List) {
+          final favs = (updatedUser['favoriteExpertIds'] as List)
+              .map((e) => e.toString())
+              .where((s) => s.isNotEmpty)
+              .toList();
+          await prefs.setStringList('saved_favorite_expert_ids', favs);
+        }
         notifyListeners();
       }
     } catch (e) {
@@ -300,6 +321,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList('preferred_languages', languages);
+      await _apiService.updatePreferredLanguages(languages);
     } catch (e) {
       debugPrint('Error updating preferred languages: $e');
     }

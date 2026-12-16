@@ -1546,7 +1546,9 @@ class _ExpertProfileScreenState extends State<ExpertProfileScreen> {
       } else {
         favs.remove(id);
       }
-      await prefs.setStringList('saved_favorite_expert_ids', favs.toList());
+      final updated = favs.toList();
+      await prefs.setStringList('saved_favorite_expert_ids', updated);
+      await ApiService().updateFavorites(updated);
       if (mounted) {
         setState(() {
           _isFavorite = newStatus;
