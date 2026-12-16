@@ -13,6 +13,9 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
 
 class ConnectaXForegroundService : Service() {
 
@@ -236,6 +239,46 @@ class ConnectaXForegroundService : Service() {
             }
             notificationManager.createNotificationChannel(callChannel)
         }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // When Creator swipes/clears the app from Recents, mark Creator OFFLINE immediately
+        try {
+            val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            val token = prefs.getString("flutter.auth_token", null)
+            if (!token.isNullOrBlank()) {
+                val thread = Thread {
+                    try {
+                        val url = URL("https://toxic-g6q7.onrender.com/api/v1/experts/status")
+                        val conn = (url.openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            connectTimeout = 8000
+                            readTimeout = 8000
+                            doOutput = true
+                            setRequestProperty("Content-Type", "application/json")
+                            setRequestProperty("Authorization", "Bearer $token")
+                        }
+                        OutputStreamWriter(conn.outputStream).use { writer ->
+                            writer.write("{\"isOnline\":false}")
+                            writer.flush()
+                        }
+                        conn.responseCode
+                        conn.disconnect()
+                    } catch (_: Exception) {}
+                }
+                thread.start()
+                try {
+                    thread.join(3000)
+                } catch (_: InterruptedException) {}
+            }
+        } catch (_: Exception) {}
+
+        releaseWakeLock()
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } catch (_: Exception) {}
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {

@@ -43,7 +43,16 @@ class _CallScreenState extends State<CallScreen> {
   int _secondsElapsed = 0;
   double _accumulatedEarnings = 0.0;
 
-  bool _isSpeakerActive = true;
+  bool _isSpeakerActive = false;
+
+  Future<void> _applySpeakerRouting() async {
+    try {
+      await _engine?.setDefaultAudioRouteToSpeakerphone(_isSpeakerActive);
+      await _engine?.setEnableSpeakerphone(_isSpeakerActive);
+    } catch (e) {
+      debugPrint('Creator speaker routing error: $e');
+    }
+  }
   bool _isMuted = false;
   bool _isBluetoothActive = false;
 
@@ -82,6 +91,7 @@ class _CallScreenState extends State<CallScreen> {
   @override
   void initState() {
     super.initState();
+    _isSpeakerActive = widget.callType.toLowerCase() == 'video';
     CallNotificationService().hideBanner();
     ForegroundService().dismissCallNotification();
     RingtoneService().stopRingtone();
@@ -203,7 +213,7 @@ class _CallScreenState extends State<CallScreen> {
             } catch (e) {
               debugPrint("Expert createDataStream non-fatal error: $e");
             }
-            _engine?.setEnableSpeakerphone(true);
+            _applySpeakerRouting();
             _engine?.adjustPlaybackSignalVolume(100);
             _engine?.adjustRecordingSignalVolume(100);
             _engine?.muteLocalAudioStream(false);
@@ -220,7 +230,7 @@ class _CallScreenState extends State<CallScreen> {
             debugPrint(
               "Expert remote user $remoteUid joined successfully in channel: ${connection.channelId}",
             );
-            _engine?.setEnableSpeakerphone(true);
+            _applySpeakerRouting();
             _engine?.adjustPlaybackSignalVolume(100);
             _engine?.muteRemoteAudioStream(uid: remoteUid, mute: false);
             if (mounted) {
@@ -244,7 +254,7 @@ class _CallScreenState extends State<CallScreen> {
                 );
                 if (state == RemoteAudioState.remoteAudioStateDecoding ||
                     state == RemoteAudioState.remoteAudioStateStarting) {
-                  _engine?.setEnableSpeakerphone(true);
+                  _applySpeakerRouting();
                   _engine?.adjustPlaybackSignalVolume(100);
                   _engine?.muteRemoteAudioStream(uid: remoteUid, mute: false);
                   if (mounted && (_remoteUid == null || _remoteVideoController == null)) {
@@ -306,7 +316,7 @@ class _CallScreenState extends State<CallScreen> {
       await _engine!.muteAllRemoteAudioStreams(false);
       await _engine!.adjustRecordingSignalVolume(100);
       await _engine!.adjustPlaybackSignalVolume(100);
-      await _engine!.setDefaultAudioRouteToSpeakerphone(true);
+      await _applySpeakerRouting();
       await _engine!.setClientRole(role: ClientRoleType.clientRoleBroadcaster);
 
       if (widget.callType == 'video') {
@@ -385,7 +395,7 @@ class _CallScreenState extends State<CallScreen> {
         }
       }
 
-      await _engine!.setEnableSpeakerphone(true);
+      await _applySpeakerRouting();
       await _engine!.adjustRecordingSignalVolume(100);
       await _engine!.adjustPlaybackSignalVolume(100);
     } catch (e, stack) {
@@ -942,7 +952,7 @@ class _CallScreenState extends State<CallScreen> {
                       setState(() {
                         _isSpeakerActive = !_isSpeakerActive;
                       });
-                      _engine?.setEnableSpeakerphone(_isSpeakerActive);
+                      _applySpeakerRouting();
                     },
                     tooltip: 'Speaker',
                   ),
@@ -1234,7 +1244,7 @@ class _CallScreenState extends State<CallScreen> {
                       setState(() {
                         _isSpeakerActive = !_isSpeakerActive;
                       });
-                      _engine?.setEnableSpeakerphone(_isSpeakerActive);
+                      _applySpeakerRouting();
                     },
                   ),
                   _buildControlBtn(

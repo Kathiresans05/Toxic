@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:expert_customer/theme/app_theme.dart';
 import 'package:expert_customer/providers/auth_provider.dart';
@@ -42,7 +43,16 @@ class _CallScreenState extends State<CallScreen> {
   Timer? _ringTimeoutTimer;
   int _secondsElapsed = 0;
   bool _isMuted = false;
-  bool _isSpeakerOn = true;
+  bool _isSpeakerOn = false;
+
+  Future<void> _applySpeakerRouting() async {
+    try {
+      await _engine?.setDefaultAudioRouteToSpeakerphone(_isSpeakerOn);
+      await _engine?.setEnableSpeakerphone(_isSpeakerOn);
+    } catch (e) {
+      debugPrint('Customer speaker routing error: $e');
+    }
+  }
   bool _isCameraOff = false;
   bool _isCallActive = false;
   bool _isCallEnded = false;
@@ -78,6 +88,7 @@ class _CallScreenState extends State<CallScreen> {
   @override
   void initState() {
     super.initState();
+    _isSpeakerOn = widget.callType.toLowerCase() == 'video';
     _startCallFlow();
   }
 
@@ -137,7 +148,7 @@ class _CallScreenState extends State<CallScreen> {
           debugPrint(
             "Customer local user ${connection.localUid} joined channel: ${connection.channelId}",
           );
-          _engine?.setEnableSpeakerphone(true);
+          _applySpeakerRouting();
           _engine?.adjustPlaybackSignalVolume(100);
           _engine?.adjustRecordingSignalVolume(100);
           _engine?.muteLocalAudioStream(false);
@@ -149,7 +160,7 @@ class _CallScreenState extends State<CallScreen> {
           );
           _ringTimeoutTimer?.cancel();
           FlutterRingtonePlayer().stop();
-          _engine?.setEnableSpeakerphone(true);
+          _applySpeakerRouting();
           _engine?.adjustPlaybackSignalVolume(100);
           _engine?.muteRemoteAudioStream(uid: remoteUid, mute: false);
           if (mounted) {
@@ -180,7 +191,7 @@ class _CallScreenState extends State<CallScreen> {
               );
               if (state == RemoteAudioState.remoteAudioStateDecoding ||
                   state == RemoteAudioState.remoteAudioStateStarting) {
-                _engine?.setEnableSpeakerphone(true);
+                _applySpeakerRouting();
                 _engine?.adjustPlaybackSignalVolume(100);
                 _engine?.muteRemoteAudioStream(uid: remoteUid, mute: false);
                 if (mounted && (_remoteUid == null || _remoteVideoController == null)) {
@@ -252,7 +263,7 @@ class _CallScreenState extends State<CallScreen> {
 
     await _engine!.setAudioProfile(
       profile: AudioProfileType.audioProfileSpeechStandard,
-      scenario: AudioScenarioType.audioScenarioGameStreaming,
+      scenario: AudioScenarioType.audioScenarioDefault,
     );
     await _engine!.enableAudio();
     await _engine!.enableLocalAudio(true);
@@ -260,7 +271,7 @@ class _CallScreenState extends State<CallScreen> {
     await _engine!.muteAllRemoteAudioStreams(false);
     await _engine!.adjustRecordingSignalVolume(100);
     await _engine!.adjustPlaybackSignalVolume(100);
-    await _engine!.setDefaultAudioRouteToSpeakerphone(true);
+    await _applySpeakerRouting();
     await _engine!.setClientRole(role: ClientRoleType.clientRoleBroadcaster);
 
     if (widget.callType == 'video') {
@@ -297,13 +308,36 @@ class _CallScreenState extends State<CallScreen> {
       ),
     );
 
-    await _engine!.setEnableSpeakerphone(true);
+    await _applySpeakerRouting();
     await _engine!.adjustRecordingSignalVolume(100);
     await _engine!.adjustPlaybackSignalVolume(100);
   }
 
+  static const MethodChannel _callServiceChannel = MethodChannel(
+    'com.connectax.expert_customer/call_service',
+  );
+
+  Future<void> _startBackgroundCallService() async {
+    try {
+      await _callServiceChannel.invokeMethod('startCallService', {
+        'expertName': widget.expertName,
+      });
+    } catch (e) {
+      debugPrint('Start background call service error: $e');
+    }
+  }
+
+  Future<void> _stopBackgroundCallService() async {
+    try {
+      await _callServiceChannel.invokeMethod('stopCallService');
+    } catch (e) {
+      debugPrint('Stop background call service error: $e');
+    }
+  }
+
   @override
   void dispose() {
+    _stopBackgroundCallService();
     _durationTimer?.cancel();
     _billingTimer?.cancel();
     _ringTimeoutTimer?.cancel();
@@ -315,6 +349,7 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   void _startCallFlow() async {
+    _startBackgroundCallService();
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final user = authProvider.user ?? {};
     final customerId = user['id'] ?? 'cust_1';
@@ -1257,7 +1292,49 @@ class _CallScreenState extends State<CallScreen> {
     }
     final isVideo = widget.callType == 'video';
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        showDialog(
+          context: context,
+          builder: (dialogCtx) => AlertDialog(
+            backgroundColor: AppTheme.cardColor,
+            title: const Text(
+              'Call in Progress',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
+            content: const Text(
+              'You can check your wallet balance or stay on the call. Ending will disconnect the call.',
+              style: TextStyle(color: Colors.white70),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogCtx);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const WalletHomeScreen()),
+                  );
+                },
+                child: const Text('Check Balance', style: TextStyle(color: AppTheme.primary)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: const Text('Stay on Call', style: TextStyle(color: Colors.white)),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogCtx);
+                  _endCall(reason: 'User Ended Call');
+                },
+                child: const Text('End Call', style: TextStyle(color: Colors.redAccent)),
+              ),
+            ],
+          ),
+        );
+      },
+      child: Scaffold(
       backgroundColor: AppTheme.background,
       body: Stack(
         children: [
@@ -1266,6 +1343,59 @@ class _CallScreenState extends State<CallScreen> {
             _buildVideoPlaceholder()
           else
             _buildAudioUI(),
+
+          // Top-Left: Live Wallet Balance Pill (tap to view/recharge without cutting call!)
+          Positioned(
+            top: 52,
+            left: 16,
+            child: SafeArea(
+              child: Consumer<AuthProvider>(
+                builder: (context, authProvider, _) {
+                  final bal = double.tryParse(
+                        authProvider.user?['walletBalance']?.toString() ?? '0',
+                      ) ??
+                      0.0;
+                  return GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const WalletHomeScreen()),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: AppTheme.primary.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.account_balance_wallet_rounded,
+                            color: AppTheme.primary,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '₹${bal.toStringAsFixed(0)}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
 
           // Floating Self Preview (for Video Calls)
           if (isVideo && _isCallActive && !_isCameraOff && _engine != null)
@@ -1473,7 +1603,7 @@ class _CallScreenState extends State<CallScreen> {
                       setState(() {
                         _isSpeakerOn = !_isSpeakerOn;
                       });
-                      _engine?.setEnableSpeakerphone(_isSpeakerOn);
+                      _applySpeakerRouting();
                     },
                   ),
                 _buildRoundButton(
@@ -1487,6 +1617,7 @@ class _CallScreenState extends State<CallScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
