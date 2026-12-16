@@ -14,6 +14,8 @@ public class CallSessionResponse {
     private String customerName;
     private UUID expertId;
     private String expertName;
+    private String expertHeadline;
+    private String expertAvatarUrl;
     private CallType callType;
     private CallStatus status;
     private String agoraChannelName;
@@ -74,4 +76,10 @@ public class CallSessionResponse {
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+
+    public String getExpertHeadline() { return expertHeadline; }
+    public void setExpertHeadline(String expertHeadline) { this.expertHeadline = expertHeadline; }
+
+    public String getExpertAvatarUrl() { return expertAvatarUrl; }
+    public void setExpertAvatarUrl(String expertAvatarUrl) { this.expertAvatarUrl = expertAvatarUrl; }
 }

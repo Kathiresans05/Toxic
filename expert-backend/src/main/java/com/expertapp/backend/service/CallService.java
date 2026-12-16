@@ -342,8 +342,10 @@ public class CallService {
         }
         if (session.getExpert() != null) {
             resp.setExpertId(session.getExpert().getId());
+            resp.setExpertHeadline(session.getExpert().getHeadline());
             if (session.getExpert().getUser() != null) {
                 resp.setExpertName(session.getExpert().getUser().getFullName());
+                resp.setExpertAvatarUrl(session.getExpert().getUser().getAvatarUrl());
             }
         }
         resp.setCallType(session.getCallType());

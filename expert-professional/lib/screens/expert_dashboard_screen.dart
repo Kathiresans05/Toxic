@@ -161,7 +161,14 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
             agoraToken: agoraToken,
           ),
         ),
-      );
+      ).then((_) {
+        if (mounted) {
+          _loadDashboardData();
+          Future.delayed(const Duration(milliseconds: 900), () {
+            if (mounted) _loadDashboardData();
+          });
+        }
+      });
     };
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);

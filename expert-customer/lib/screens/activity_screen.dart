@@ -337,9 +337,21 @@ class ActivityScreenState extends State<ActivityScreen> with SingleTickerProvide
       itemCount: list.length,
       itemBuilder: (context, index) {
         final item = list[index];
-        final name = (item['expertName'] ?? item['name'] ?? 'Expert').toString();
-        final role = (item['headline'] ?? item['role'] ?? 'Consultant').toString();
+        final name = (item['expertName'] ?? item['name'] ?? 'Creator').toString();
+        final expId = (item['expertId'] ?? '').toString();
+        String rawHeadline = (item['expertHeadline'] ?? item['headline'] ?? '').toString().trim();
+        if (rawHeadline.isEmpty && expId.isNotEmpty) {
+          for (final exp in _onlineExperts) {
+            if ((exp['id'] ?? '').toString() == expId) {
+              rawHeadline = (exp['headline'] ?? '').toString().trim();
+              break;
+            }
+          }
+        }
         final callType = (item['callType'] ?? 'AUDIO').toString().toUpperCase();
+        final role = rawHeadline.isNotEmpty
+            ? rawHeadline
+            : (callType == 'VIDEO' ? 'Video Call' : 'Voice Call');
         final isVideo = callType == 'VIDEO';
         final duration = _formatDuration(int.tryParse(item['durationSeconds']?.toString() ?? '0'));
         final dateStr = _formatDateTime(item['createdAt']?.toString() ?? item['date']?.toString());
