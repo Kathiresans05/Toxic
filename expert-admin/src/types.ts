@@ -18,6 +18,8 @@ export interface UserItem {
   role: 'ROLE_CUSTOMER' | 'ROLE_CREATOR' | 'ROLE_ADMIN';
   active: boolean;
   verified: boolean;
+  freeMinutes?: number;
+  freeMinutesScope?: 'AUDIO' | 'VIDEO' | 'BOTH';
   createdAt: string;
 }
 

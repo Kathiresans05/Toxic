@@ -49,6 +49,12 @@ public class User {
     @Column(name = "favorite_expert_ids", columnDefinition = "TEXT")
     private String favoriteExpertIds;
 
+    @Column(name = "free_minutes")
+    private Integer freeMinutes = 0;
+
+    @Column(name = "free_minutes_scope", length = 20)
+    private String freeMinutesScope = "BOTH";
+
     @Column(name = "created_at", updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -114,4 +120,25 @@ public class User {
 
     public String getFavoriteExpertIds() { return favoriteExpertIds; }
     public void setFavoriteExpertIds(String favoriteExpertIds) { this.favoriteExpertIds = favoriteExpertIds; }
+
+    public int getFreeMinutes() { return freeMinutes != null ? Math.max(0, freeMinutes) : 0; }
+    public void setFreeMinutes(Integer freeMinutes) { this.freeMinutes = freeMinutes != null ? Math.max(0, freeMinutes) : 0; }
+
+    public String getFreeMinutesScope() { return (freeMinutesScope != null && !freeMinutesScope.isBlank()) ? freeMinutesScope.toUpperCase() : "BOTH"; }
+    public void setFreeMinutesScope(String freeMinutesScope) {
+        if (freeMinutesScope == null || freeMinutesScope.isBlank()) {
+            this.freeMinutesScope = "BOTH";
+        } else {
+            String upper = freeMinutesScope.trim().toUpperCase();
+            this.freeMinutesScope = ("AUDIO".equals(upper) || "VIDEO".equals(upper)) ? upper : "BOTH";
+        }
+    }
+
+    public boolean allowsFreeMinutesFor(CallType callType) {
+        if (getFreeMinutes() <= 0 || callType == null) return false;
+        String scope = getFreeMinutesScope();
+        if ("BOTH".equals(scope)) return true;
+        return ("AUDIO".equals(scope) && callType == CallType.AUDIO)
+                || ("VIDEO".equals(scope) && callType == CallType.VIDEO);
+    }
 }

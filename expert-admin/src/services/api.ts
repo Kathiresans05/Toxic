@@ -164,6 +164,8 @@ class ApiService {
       role: u.role || 'ROLE_CUSTOMER',
       active: u.active ?? true,
       verified: u.verified ?? false,
+      freeMinutes: Number(u.freeMinutes ?? 0),
+      freeMinutesScope: (u.freeMinutesScope || 'BOTH') as 'AUDIO' | 'VIDEO' | 'BOTH',
       createdAt: u.createdAt ? new Date(u.createdAt).toLocaleDateString('en-IN') : 'N/A',
     }));
   }
@@ -179,6 +181,28 @@ class ApiService {
     return this.request<{ message: string }>(`/admin/users/${userId}/toggle-verification`, {
       method: 'PUT',
       body: JSON.stringify({ verified }),
+    });
+  }
+
+  async grantUserFreeMinutes(
+    userId: string,
+    minutes: number,
+    scope: 'AUDIO' | 'VIDEO' | 'BOTH',
+    mode: 'ADD' | 'SET' = 'ADD'
+  ): Promise<{ freeMinutes: number; freeMinutesScope: string }> {
+    return this.request<{ freeMinutes: number; freeMinutesScope: string }>(`/admin/users/${userId}/free-minutes`, {
+      method: 'POST',
+      body: JSON.stringify({ minutes, scope, mode }),
+    });
+  }
+
+  async grantFreeMinutesAll(
+    minutes: number,
+    scope: 'AUDIO' | 'VIDEO' | 'BOTH'
+  ): Promise<{ updatedCustomers: number; addedMinutes: number; freeMinutesScope: string }> {
+    return this.request<{ updatedCustomers: number; addedMinutes: number; freeMinutesScope: string }>(`/admin/users/grant-free-minutes-all`, {
+      method: 'POST',
+      body: JSON.stringify({ minutes, scope }),
     });
   }
 

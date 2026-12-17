@@ -373,8 +373,9 @@ class _CallScreenState extends State<CallScreen> {
                     : 'Customer';
     final balance =
         double.tryParse(user['walletBalance']?.toString() ?? '0') ?? 0.0;
+    final hasFreeMinutes = authProvider.allowsFreeMinutesFor(widget.callType);
 
-    if (balance < widget.pricePerMinute) {
+    if (!hasFreeMinutes && balance < widget.pricePerMinute) {
       setState(() {
         _status = 'Insufficient Balance';
       });
@@ -1489,7 +1490,9 @@ class _CallScreenState extends State<CallScreen> {
                   ) ??
                   0.0;
               final isLowBalance =
-                  _isCallActive && balance < (widget.pricePerMinute * 2);
+                  _isCallActive &&
+                  !authProvider.allowsFreeMinutesFor(widget.callType) &&
+                  balance < (widget.pricePerMinute * 2);
 
               if (!isLowBalance) return const SizedBox.shrink();
 

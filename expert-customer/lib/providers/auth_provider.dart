@@ -17,6 +17,16 @@ class AuthProvider extends ChangeNotifier {
   String? get token => _token;
   bool get isLoading => _isLoading;
   bool get isLoggedIn => _token != null;
+  int get freeMinutes => int.tryParse(_user?['freeMinutes']?.toString() ?? '0') ?? 0;
+  String get freeMinutesScope =>
+      (_user?['freeMinutesScope'] ?? 'BOTH').toString().toUpperCase();
+
+  bool allowsFreeMinutesFor(String callType) {
+    if (freeMinutes <= 0) return false;
+    final scope = freeMinutesScope;
+    if (scope == 'BOTH') return true;
+    return callType.toUpperCase() == scope;
+  }
 
   AuthProvider() {
     _loadPersistedAuth();

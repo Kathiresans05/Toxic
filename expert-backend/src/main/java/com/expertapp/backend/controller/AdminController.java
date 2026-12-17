@@ -3,6 +3,7 @@ package com.expertapp.backend.controller;
 import com.expertapp.backend.config.UserPrincipal;
 import com.expertapp.backend.dto.DashboardStatsResponse;
 import com.expertapp.backend.entity.*;
+import com.expertapp.backend.repository.UserRepository;
 import com.expertapp.backend.service.AdminService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -27,9 +28,11 @@ import java.util.UUID;
 public class AdminController {
 
     private final AdminService adminService;
+    private final UserRepository userRepository;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, UserRepository userRepository) {
         this.adminService = adminService;
+        this.userRepository = userRepository;
     }
 
     private String getClientIp(HttpServletRequest request) {
@@ -79,6 +82,54 @@ public class AdminController {
         boolean verified = Boolean.TRUE.equals(body.get("verified"));
         adminService.toggleUserVerification(userId, verified, adminUser != null ? adminUser.getEmail() : "admin@expertapp.com", getClientIp(request));
         return ResponseEntity.ok(Map.of("message", "User verification updated to " + verified));
+    }
+
+    @PostMapping("/users/{userId}/free-minutes")
+    @Operation(summary = "Grant or update free call minutes and call-type scope for a specific customer")
+    public ResponseEntity<Map<String, Object>> grantUserFreeMinutes(
+            @PathVariable UUID userId,
+            @RequestBody Map<String, Object> body) {
+        int minutes = body.get("minutes") != null ? Integer.parseInt(body.get("minutes").toString()) : 0;
+        String scope = body.get("scope") != null ? body.get("scope").toString() : "BOTH";
+        String mode = body.get("mode") != null ? body.get("mode").toString() : "ADD";
+
+        com.expertapp.backend.entity.User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+        int updated = "SET".equalsIgnoreCase(mode) ? Math.max(0, minutes) : Math.max(0, user.getFreeMinutes() + minutes);
+        user.setFreeMinutes(updated);
+        user.setFreeMinutesScope(scope);
+        userRepository.save(user);
+
+        return ResponseEntity.ok(Map.of(
+                "userId", user.getId().toString(),
+                "freeMinutes", user.getFreeMinutes(),
+                "freeMinutesScope", user.getFreeMinutesScope()
+        ));
+    }
+
+    @PostMapping("/users/grant-free-minutes-all")
+    @Operation(summary = "Grant festival/special free call minutes offer to all active customers")
+    public ResponseEntity<Map<String, Object>> grantFreeMinutesToAllCustomers(
+            @RequestBody Map<String, Object> body) {
+        int minutes = body.get("minutes") != null ? Integer.parseInt(body.get("minutes").toString()) : 0;
+        if (minutes <= 0) {
+            throw new IllegalArgumentException("Minutes must be greater than zero");
+        }
+        String scope = body.get("scope") != null ? body.get("scope").toString() : "BOTH";
+        List<com.expertapp.backend.entity.User> customers = userRepository.findAll().stream()
+                .filter(u -> u.getRole() == com.expertapp.backend.entity.Role.ROLE_CUSTOMER && u.isActive())
+                .toList();
+        for (com.expertapp.backend.entity.User c : customers) {
+            c.setFreeMinutes(c.getFreeMinutes() + minutes);
+            c.setFreeMinutesScope(scope);
+        }
+        userRepository.saveAll(customers);
+
+        return ResponseEntity.ok(Map.of(
+                "updatedCustomers", customers.size(),
+                "addedMinutes", minutes,
+                "freeMinutesScope", scope.toUpperCase()
+        ));
     }
 
     // 3. Creator Management

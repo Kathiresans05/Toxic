@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Users, Search, CheckCircle2, XCircle, ShieldAlert, AlertCircle, Loader2, UserCheck, Sparkles, Shield } from 'lucide-react';
+import { Users, Search, CheckCircle2, XCircle, ShieldAlert, AlertCircle, Loader2, UserCheck, Sparkles, Shield, Gift } from 'lucide-react';
 import { UserItem } from '../types';
 import { api } from '../services/api';
 
@@ -13,6 +13,11 @@ export const UsersList: React.FC<UsersListProps> = ({ users, onRefreshUsers }) =
   const [activeTab, setActiveTab] = useState<'ROLE_CUSTOMER' | 'ROLE_CREATOR' | 'ROLE_ADMIN'>('ROLE_CUSTOMER');
   const [selectedUserForToggle, setSelectedUserForToggle] = useState<UserItem | null>(null);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [freeMinTargetUser, setFreeMinTargetUser] = useState<UserItem | 'ALL' | null>(null);
+  const [freeMinAmount, setFreeMinAmount] = useState<string>('20');
+  const [freeMinScope, setFreeMinScope] = useState<'AUDIO' | 'VIDEO' | 'BOTH'>('BOTH');
+  const [freeMinMode, setFreeMinMode] = useState<'ADD' | 'SET'>('ADD');
+  const [isGrantingMins, setIsGrantingMins] = useState<boolean>(false);
 
   const customerCount = users.filter((u) => u.role === 'ROLE_CUSTOMER').length;
   const creatorCount = users.filter((u) => u.role === 'ROLE_CREATOR').length;
@@ -52,6 +57,30 @@ export const UsersList: React.FC<UsersListProps> = ({ users, onRefreshUsers }) =
       alert(`Verification update failed: ${err.message || 'Unknown error'}`);
     } finally {
       setVerifyingUserId(null);
+    }
+  };
+
+  const handleGrantFreeMinutes = async () => {
+    if (!freeMinTargetUser) return;
+    const mins = parseInt(freeMinAmount, 10);
+    if (isNaN(mins) || mins < 0 || (freeMinTargetUser === 'ALL' && mins <= 0)) {
+      alert('Please enter a valid number of minutes');
+      return;
+    }
+    setIsGrantingMins(true);
+    try {
+      if (freeMinTargetUser === 'ALL') {
+        const res = await api.grantFreeMinutesAll(mins, freeMinScope);
+        alert(`Granted +${mins} free mins (${res.freeMinutesScope}) to ${res.updatedCustomers} customers!`);
+      } else {
+        await api.grantUserFreeMinutes(freeMinTargetUser.id, mins, freeMinScope, freeMinMode);
+      }
+      setFreeMinTargetUser(null);
+      onRefreshUsers();
+    } catch (err: any) {
+      alert(`Failed to update free minutes: ${err.message || 'Unknown error'}`);
+    } finally {
+      setIsGrantingMins(false);
     }
   };
 
@@ -140,7 +169,7 @@ export const UsersList: React.FC<UsersListProps> = ({ users, onRefreshUsers }) =
 
       {/* Users Table */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
               {activeTab === 'ROLE_CUSTOMER'
@@ -157,6 +186,20 @@ export const UsersList: React.FC<UsersListProps> = ({ users, onRefreshUsers }) =
                 : `Showing ${filteredUsers.length} platform system administrators`}
             </p>
           </div>
+          {activeTab === 'ROLE_CUSTOMER' && (
+            <button
+              onClick={() => {
+                setFreeMinMode('ADD');
+                setFreeMinAmount('20');
+                setFreeMinScope('BOTH');
+                setFreeMinTargetUser('ALL');
+              }}
+              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-xs flex items-center gap-1.5 transition-colors"
+            >
+              <Gift className="w-3.5 h-3.5" />
+              Grant Free Mins to All
+            </button>
+          )}
         </div>
 
         {filteredUsers.length === 0 ? (
@@ -178,6 +221,7 @@ export const UsersList: React.FC<UsersListProps> = ({ users, onRefreshUsers }) =
                   <th className="py-3 px-6">Phone Number</th>
                   <th className="py-3 px-6">Role</th>
                   <th className="py-3 px-6">Account Status</th>
+                  {activeTab === 'ROLE_CUSTOMER' && <th className="py-3 px-6">Free Mins Offer</th>}
                   {activeTab === 'ROLE_CREATOR' && <th className="py-3 px-6">Verified Badge</th>}
                   <th className="py-3 px-6">Registered On</th>
                   <th className="py-3 px-6 text-right">Actions</th>
@@ -221,6 +265,18 @@ export const UsersList: React.FC<UsersListProps> = ({ users, onRefreshUsers }) =
                         {u.active ? 'ACTIVE' : 'SUSPENDED'}
                       </span>
                     </td>
+                    {activeTab === 'ROLE_CUSTOMER' && (
+                      <td className="py-3.5 px-6">
+                        {(u.freeMinutes ?? 0) > 0 ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                            <Gift className="w-3 h-3 text-amber-600" />
+                            {u.freeMinutes} mins ({u.freeMinutesScope === 'AUDIO' ? 'Audio' : u.freeMinutesScope === 'VIDEO' ? 'Video' : 'Audio & Video'})
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">0 mins</span>
+                        )}
+                      </td>
+                    )}
                     {activeTab === 'ROLE_CREATOR' && (
                       <td className="py-3.5 px-6">
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${
@@ -251,6 +307,20 @@ export const UsersList: React.FC<UsersListProps> = ({ users, onRefreshUsers }) =
                             ) : (
                               u.verified ? 'Revoke Badge' : 'Verify Creator'
                             )}
+                          </button>
+                        )}
+                        {u.role === 'ROLE_CUSTOMER' && (
+                          <button
+                            onClick={() => {
+                              setFreeMinMode('ADD');
+                              setFreeMinAmount('20');
+                              setFreeMinScope(u.freeMinutesScope || 'BOTH');
+                              setFreeMinTargetUser(u);
+                            }}
+                            className="px-2.5 py-1 rounded text-xs font-semibold text-amber-700 hover:bg-amber-50 border border-amber-300 flex items-center gap-1 transition-colors"
+                          >
+                            <Gift className="w-3 h-3" />
+                            Free Mins
                           </button>
                         )}
                         {u.role !== 'ROLE_ADMIN' && (
@@ -318,6 +388,125 @@ export const UsersList: React.FC<UsersListProps> = ({ users, onRefreshUsers }) =
               >
                 {isProcessing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Confirm {selectedUserForToggle.active ? 'Suspension' : 'Activation'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Grant Free Minutes Modal */}
+      {freeMinTargetUser && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <Gift className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  {freeMinTargetUser === 'ALL'
+                    ? 'Festival Offer — Grant Free Mins to All Customers'
+                    : `Grant Free Mins to ${freeMinTargetUser.fullName}`}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {freeMinTargetUser === 'ALL'
+                    ? 'Adds free call minutes to every active customer account'
+                    : `Current balance: ${freeMinTargetUser.freeMinutes ?? 0} free mins`}
+                </p>
+              </div>
+            </div>
+
+            {freeMinTargetUser !== 'ALL' && (
+              <div className="flex gap-2">
+                {(['ADD', 'SET'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setFreeMinMode(m)}
+                    className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border ${
+                      freeMinMode === m
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-slate-50 text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    {m === 'ADD' ? 'Add (+ Mins)' : 'Set Exact Mins'}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Free Minutes
+              </label>
+              <div className="flex gap-2 mb-2">
+                {['10', '20', '30', '60'].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setFreeMinAmount(preset)}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold border ${
+                      freeMinAmount === preset
+                        ? 'bg-amber-600 text-white border-amber-600'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {preset} mins
+                  </button>
+                ))}
+              </div>
+              <input
+                type="number"
+                min="0"
+                value={freeMinAmount}
+                onChange={(e) => setFreeMinAmount(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Valid For Call Type
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: 'AUDIO', label: 'Audio Only' },
+                  { id: 'VIDEO', label: 'Video Only' },
+                  { id: 'BOTH', label: 'Audio & Video' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFreeMinScope(opt.id as 'AUDIO' | 'VIDEO' | 'BOTH')}
+                    className={`py-2 px-2 rounded-lg text-xs font-semibold border ${
+                      freeMinScope === opt.id
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setFreeMinTargetUser(null)}
+                disabled={isGrantingMins}
+                className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleGrantFreeMinutes}
+                disabled={isGrantingMins}
+                className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1.5"
+              >
+                {isGrantingMins && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Apply Offer
               </button>
             </div>
           </div>

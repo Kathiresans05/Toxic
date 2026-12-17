@@ -92,16 +92,18 @@ public class UserController {
             return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
         }
         User user = userOpt.get();
-        return ResponseEntity.ok(Map.of(
-                "id", user.getId().toString(),
-                "fullName", user.getFullName() != null ? user.getFullName() : "User",
-                "email", user.getEmail() != null ? user.getEmail() : "",
-                "phoneNumber", user.getPhoneNumber() != null ? user.getPhoneNumber() : "",
-                "role", user.getRole().name(),
-                "walletBalance", user.getWalletBalance() != null ? user.getWalletBalance() : java.math.BigDecimal.ZERO,
-                "preferredLanguages", parseCsv(user.getPreferredLanguages()),
-                "favoriteExpertIds", parseCsv(user.getFavoriteExpertIds())
-        ));
+        Map<String, Object> profile = new java.util.HashMap<>();
+        profile.put("id", user.getId().toString());
+        profile.put("fullName", user.getFullName() != null ? user.getFullName() : "User");
+        profile.put("email", user.getEmail() != null ? user.getEmail() : "");
+        profile.put("phoneNumber", user.getPhoneNumber() != null ? user.getPhoneNumber() : "");
+        profile.put("role", user.getRole().name());
+        profile.put("walletBalance", user.getWalletBalance() != null ? user.getWalletBalance() : java.math.BigDecimal.ZERO);
+        profile.put("preferredLanguages", parseCsv(user.getPreferredLanguages()));
+        profile.put("favoriteExpertIds", parseCsv(user.getFavoriteExpertIds()));
+        profile.put("freeMinutes", user.getFreeMinutes());
+        profile.put("freeMinutesScope", user.getFreeMinutesScope());
+        return ResponseEntity.ok(profile);
     }
 
     @PutMapping("/preferences")

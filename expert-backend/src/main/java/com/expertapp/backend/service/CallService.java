@@ -76,9 +76,10 @@ public class CallService {
             throw new IllegalArgumentException("Creator is currently offline or unavailable for calls.");
         }
 
-        // 2. Minimum Wallet Balance Guard: Customer must have at least 1 minute consultation fee
+        // 2. Minimum Wallet Balance / Free Minutes Guard
         BigDecimal customerBalance = customer.getWalletBalance() != null ? customer.getWalletBalance() : BigDecimal.ZERO;
-        if (customerBalance.compareTo(rate) < 0) {
+        boolean hasFreeMinutes = customer.allowsFreeMinutesFor(request.getCallType());
+        if (!hasFreeMinutes && customerBalance.compareTo(rate) < 0) {
             throw new IllegalArgumentException("Insufficient wallet balance. Minimum ₹" + rate + " required for a 1-minute consultation. Current balance: ₹" + customerBalance);
         }
 
@@ -207,9 +208,17 @@ public class CallService {
             long seconds = Duration.between(session.getStartTime(), session.getEndTime()).getSeconds();
             session.setDurationSeconds((int) seconds);
 
-            // Calculation: minutes * ratePerMinute
-            BigDecimal minutes = BigDecimal.valueOf(Math.max(1, Math.ceil(seconds / 60.0)));
-            BigDecimal totalAmount = minutes.multiply(session.getRatePerMinute());
+            // Calculation: consume free minutes first if applicable for this call type, then charge wallet
+            int totalMinutes = (int) Math.max(1, Math.ceil(seconds / 60.0));
+            User customer = session.getCustomer();
+            int freeUsed = 0;
+            if (customer != null && customer.allowsFreeMinutesFor(session.getCallType())) {
+                freeUsed = Math.min(totalMinutes, customer.getFreeMinutes());
+                customer.setFreeMinutes(customer.getFreeMinutes() - freeUsed);
+            }
+            int paidMinutes = Math.max(0, totalMinutes - freeUsed);
+
+            BigDecimal totalAmount = BigDecimal.valueOf(paidMinutes).multiply(session.getRatePerMinute());
             BigDecimal platformFee = totalAmount.multiply(BigDecimal.valueOf(0.20)).setScale(2, RoundingMode.HALF_UP); // 20%
             BigDecimal expertEarnings = totalAmount.subtract(platformFee);
 
@@ -217,15 +226,16 @@ public class CallService {
             session.setCommissionAmount(platformFee);
             session.setExpertEarnings(expertEarnings);
 
-            // 1. Deduct Customer Wallet in Atomic Transaction
-            User customer = session.getCustomer();
+            // 1. Deduct Customer Wallet in Atomic Transaction (for non-free minutes)
             if (customer != null) {
-                BigDecimal currentCustBalance = customer.getWalletBalance() != null ? customer.getWalletBalance() : BigDecimal.ZERO;
-                BigDecimal newCustBalance = currentCustBalance.subtract(totalAmount);
-                if (newCustBalance.compareTo(BigDecimal.ZERO) < 0) {
-                    newCustBalance = BigDecimal.ZERO;
+                if (totalAmount.compareTo(BigDecimal.ZERO) > 0) {
+                    BigDecimal currentCustBalance = customer.getWalletBalance() != null ? customer.getWalletBalance() : BigDecimal.ZERO;
+                    BigDecimal newCustBalance = currentCustBalance.subtract(totalAmount);
+                    if (newCustBalance.compareTo(BigDecimal.ZERO) < 0) {
+                        newCustBalance = BigDecimal.ZERO;
+                    }
+                    customer.setWalletBalance(newCustBalance);
                 }
-                customer.setWalletBalance(newCustBalance);
                 userRepository.save(customer);
             }
 
@@ -294,9 +304,12 @@ public class CallService {
                 }
 
                 long secondsElapsed = Duration.between(session.getStartTime(), now).getSeconds();
-                // Max allowed duration in seconds before wallet drops below zero
-                long maxAllowedSeconds = walletBalance.divide(ratePerMin, 4, RoundingMode.FLOOR)
+                long freeSeconds = customer.allowsFreeMinutesFor(session.getCallType())
+                        ? customer.getFreeMinutes() * 60L
+                        : 0L;
+                long paidSeconds = walletBalance.divide(ratePerMin, 4, RoundingMode.FLOOR)
                         .multiply(BigDecimal.valueOf(60)).longValue();
+                long maxAllowedSeconds = freeSeconds + paidSeconds;
 
                 long remainingSeconds = maxAllowedSeconds - secondsElapsed;
 

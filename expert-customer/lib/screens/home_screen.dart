@@ -350,6 +350,41 @@ class _HomeScreenState extends State<HomeScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
+                          Consumer<AuthProvider>(
+                            builder: (context, authProvider, _) {
+                              if (authProvider.freeMinutes <= 0) {
+                                return const SizedBox.shrink();
+                              }
+                              final scopeLabel = authProvider.freeMinutesScope == 'AUDIO'
+                                  ? 'Audio'
+                                  : authProvider.freeMinutesScope == 'VIDEO'
+                                      ? 'Video'
+                                      : 'Audio & Video';
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFD166).withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: const Color(0xFFFFD166).withValues(alpha: 0.7),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '🎁 ${authProvider.freeMinutes} Free Mins ($scopeLabel)',
+                                    style: const TextStyle(
+                                      color: Color(0xFFFFD166),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                         ],
                       ),
                     ),
