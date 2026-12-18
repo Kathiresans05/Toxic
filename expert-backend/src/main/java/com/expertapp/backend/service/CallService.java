@@ -42,12 +42,12 @@ public class CallService {
     private final Set<String> warnedCalls = ConcurrentHashMap.newKeySet();
 
     public CallService(CallSessionRepository callSessionRepository,
-                       UserRepository userRepository,
-                       ExpertProfileRepository expertProfileRepository,
-                       AgoraService agoraService,
-                       NotificationService notificationService,
-                       CallSignalingWebSocketHandler webSocketHandler,
-                       SafetyReportRepository safetyReportRepository) {
+            UserRepository userRepository,
+            ExpertProfileRepository expertProfileRepository,
+            AgoraService agoraService,
+            NotificationService notificationService,
+            CallSignalingWebSocketHandler webSocketHandler,
+            SafetyReportRepository safetyReportRepository) {
         this.callSessionRepository = callSessionRepository;
         this.userRepository = userRepository;
         this.expertProfileRepository = expertProfileRepository;
@@ -69,7 +69,8 @@ public class CallService {
         String callId = "CALL_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         String channelName = "channel_" + callId;
 
-        BigDecimal rate = request.getCallType() == CallType.VIDEO ? expert.getVideoRatePerMin() : expert.getAudioRatePerMin();
+        BigDecimal rate = request.getCallType() == CallType.VIDEO ? expert.getVideoRatePerMin()
+                : expert.getAudioRatePerMin();
 
         // 1. Availability check
         if (!expert.isAvailable()) {
@@ -77,10 +78,12 @@ public class CallService {
         }
 
         // 2. Minimum Wallet Balance / Free Minutes Guard
-        BigDecimal customerBalance = customer.getWalletBalance() != null ? customer.getWalletBalance() : BigDecimal.ZERO;
+        BigDecimal customerBalance = customer.getWalletBalance() != null ? customer.getWalletBalance()
+                : BigDecimal.ZERO;
         boolean hasFreeMinutes = customer.allowsFreeMinutesFor(request.getCallType());
         if (!hasFreeMinutes && customerBalance.compareTo(rate) < 0) {
-            throw new IllegalArgumentException("Insufficient wallet balance. Minimum ₹" + rate + " required for a 1-minute consultation. Current balance: ₹" + customerBalance);
+            throw new IllegalArgumentException("Insufficient wallet balance. Minimum ₹" + rate
+                    + " required for a 1-minute consultation. Current balance: ₹" + customerBalance);
         }
 
         // Generate Agora Token for publisher (customer)
@@ -92,8 +95,11 @@ public class CallService {
         CallSession saved = callSessionRepository.save(session);
 
         String resolvedCallerName = request.getCallerName();
-        if (resolvedCallerName == null || resolvedCallerName.isBlank() || "Customer".equalsIgnoreCase(resolvedCallerName) || "User".equalsIgnoreCase(resolvedCallerName)) {
-            if (customer.getFullName() != null && !customer.getFullName().isBlank() && !"Customer".equalsIgnoreCase(customer.getFullName()) && !"User".equalsIgnoreCase(customer.getFullName())) {
+        if (resolvedCallerName == null || resolvedCallerName.isBlank()
+                || "Customer".equalsIgnoreCase(resolvedCallerName) || "User".equalsIgnoreCase(resolvedCallerName)) {
+            if (customer.getFullName() != null && !customer.getFullName().isBlank()
+                    && !"Customer".equalsIgnoreCase(customer.getFullName())
+                    && !"User".equalsIgnoreCase(customer.getFullName())) {
                 resolvedCallerName = customer.getFullName();
             } else if (customer.getPhoneNumber() != null && !customer.getPhoneNumber().isBlank()) {
                 resolvedCallerName = "User (" + customer.getPhoneNumber() + ")";
@@ -102,7 +108,8 @@ public class CallService {
             }
         }
 
-        // Notify Creator via WebSocket (send to BOTH User UUID and ExpertProfile UUID for 100% delivery guarantee)
+        // Notify Creator via WebSocket (send to BOTH User UUID and ExpertProfile UUID
+        // for 100% delivery guarantee)
         Map<String, Object> wsAlert = new HashMap<>();
         wsAlert.put("event", "INCOMING_CALL");
         wsAlert.put("callId", callId);
@@ -113,7 +120,7 @@ public class CallService {
         wsAlert.put("callerId", customer.getId().toString());
         wsAlert.put("callType", request.getCallType().name());
         wsAlert.put("pricePerMinute", rate);
-        
+
         String creatorUserUuid = expert.getUser().getId().toString();
         String creatorProfileUuid = expert.getId().toString();
         webSocketHandler.sendToUser(creatorUserUuid, wsAlert);
@@ -129,8 +136,7 @@ public class CallService {
                 expert.getUser().getFcmToken(),
                 "Incoming " + request.getCallType().name() + " Call",
                 customer.getFullName() + " is calling you for consultation",
-                data
-        );
+                data);
 
         return toResponse(saved);
     }
@@ -196,19 +202,23 @@ public class CallService {
 
         warnedCalls.remove(callId);
 
-        // Idempotency Protection: If already ended, return existing response without re-calculating or duplicate crediting
-        if (session.getStatus() == CallStatus.ENDED) {
+        // Idempotency Protection: If already finalized, return existing response without re-calculating
+        if (session.getStatus() == CallStatus.ENDED
+                || session.getStatus() == CallStatus.MISSED
+                || session.getStatus() == CallStatus.REJECTED
+                || session.getStatus() == CallStatus.CANCELLED) {
             return toResponse(session);
         }
 
         session.setEndTime(Instant.now());
-        session.setStatus(CallStatus.ENDED);
 
         if (session.getStartTime() != null) {
+            session.setStatus(CallStatus.ENDED);
             long seconds = Duration.between(session.getStartTime(), session.getEndTime()).getSeconds();
             session.setDurationSeconds((int) seconds);
 
-            // Calculation: consume free minutes first if applicable for this call type, then charge wallet
+            // Calculation: consume free minutes first if applicable for this call type,
+            // then charge wallet
             int totalMinutes = (int) Math.max(1, Math.ceil(seconds / 60.0));
             User customer = session.getCustomer();
             int freeUsed = 0;
@@ -229,7 +239,8 @@ public class CallService {
             // 1. Deduct Customer Wallet in Atomic Transaction (for non-free minutes)
             if (customer != null) {
                 if (totalAmount.compareTo(BigDecimal.ZERO) > 0) {
-                    BigDecimal currentCustBalance = customer.getWalletBalance() != null ? customer.getWalletBalance() : BigDecimal.ZERO;
+                    BigDecimal currentCustBalance = customer.getWalletBalance() != null ? customer.getWalletBalance()
+                            : BigDecimal.ZERO;
                     BigDecimal newCustBalance = currentCustBalance.subtract(totalAmount);
                     if (newCustBalance.compareTo(BigDecimal.ZERO) < 0) {
                         newCustBalance = BigDecimal.ZERO;
@@ -242,11 +253,18 @@ public class CallService {
             // 2. Credit Expert wallet
             ExpertProfile expert = session.getExpert();
             if (expert != null) {
-                BigDecimal currentExpBalance = expert.getWalletBalance() != null ? expert.getWalletBalance() : BigDecimal.ZERO;
+                BigDecimal currentExpBalance = expert.getWalletBalance() != null ? expert.getWalletBalance()
+                        : BigDecimal.ZERO;
                 expert.setWalletBalance(currentExpBalance.add(expertEarnings));
                 expert.setTotalConsultations(expert.getTotalConsultations() + 1);
                 expertProfileRepository.save(expert);
             }
+        } else {
+            session.setStatus(CallStatus.MISSED);
+            session.setDurationSeconds(0);
+            session.setTotalAmount(BigDecimal.ZERO);
+            session.setCommissionAmount(BigDecimal.ZERO);
+            session.setExpertEarnings(BigDecimal.ZERO);
         }
 
         CallSession saved = callSessionRepository.save(session);
@@ -294,10 +312,13 @@ public class CallService {
                 }
 
                 User customer = userRepository.findById(session.getCustomer().getId()).orElse(null);
-                if (customer == null) continue;
+                if (customer == null)
+                    continue;
 
-                BigDecimal walletBalance = customer.getWalletBalance() != null ? customer.getWalletBalance() : BigDecimal.ZERO;
-                BigDecimal ratePerMin = session.getRatePerMinute() != null ? session.getRatePerMinute() : BigDecimal.ZERO;
+                BigDecimal walletBalance = customer.getWalletBalance() != null ? customer.getWalletBalance()
+                        : BigDecimal.ZERO;
+                BigDecimal ratePerMin = session.getRatePerMinute() != null ? session.getRatePerMinute()
+                        : BigDecimal.ZERO;
 
                 if (ratePerMin.compareTo(BigDecimal.ZERO) <= 0) {
                     continue; // Complimentary / zero rate
@@ -315,7 +336,8 @@ public class CallService {
 
                 // 1. AUTO-DISCONNECT: Wallet balance exhausted
                 if (remainingSeconds <= 0) {
-                    log.info("Auto-disconnecting call {} due to exhausted customer balance (Elapsed: {}s, MaxAllowed: {}s)",
+                    log.info(
+                            "Auto-disconnecting call {} due to exhausted customer balance (Elapsed: {}s, MaxAllowed: {}s)",
                             session.getCallId(), secondsElapsed, maxAllowedSeconds);
                     endCall(session.getCallId(), "INSUFFICIENT_BALANCE");
                     continue;
@@ -328,7 +350,8 @@ public class CallService {
                     warningAlert.put("event", "LOW_BALANCE_WARNING");
                     warningAlert.put("callId", session.getCallId());
                     warningAlert.put("remainingSeconds", remainingSeconds);
-                    warningAlert.put("message", "Low balance warning: Less than 1 minute remaining. Please recharge your wallet soon.");
+                    warningAlert.put("message",
+                            "Low balance warning: Less than 1 minute remaining. Please recharge your wallet soon.");
                     webSocketHandler.sendToUser(customer.getId().toString(), warningAlert);
                 }
             } catch (Exception ex) {
@@ -345,7 +368,8 @@ public class CallService {
             resp.setCustomerId(session.getCustomer().getId());
             String cName = session.getCustomer().getFullName();
             String cPhone = session.getCustomer().getPhoneNumber();
-            if (cName == null || cName.isBlank() || "Customer".equalsIgnoreCase(cName) || "User".equalsIgnoreCase(cName)) {
+            if (cName == null || cName.isBlank() || "Customer".equalsIgnoreCase(cName)
+                    || "User".equalsIgnoreCase(cName)) {
                 if (cPhone != null && !cPhone.isBlank()) {
                     cName = "User (" + cPhone + ")";
                 }
@@ -368,7 +392,8 @@ public class CallService {
         resp.setRatePerMinute(session.getRatePerMinute());
         resp.setDurationSeconds(session.getDurationSeconds());
         resp.setTotalAmount(session.getTotalAmount());
-        resp.setExpertEarnings(session.getExpertEarnings() != null ? session.getExpertEarnings() : session.getTotalAmount());
+        resp.setExpertEarnings(
+                session.getExpertEarnings() != null ? session.getExpertEarnings() : session.getTotalAmount());
         resp.setCreatedAt(session.getCreatedAt());
         return resp;
     }
@@ -385,12 +410,15 @@ public class CallService {
             if ("CREATOR".equalsIgnoreCase(targetType)) {
                 reporterName = session.getCustomer() != null ? session.getCustomer().getFullName() : "Customer";
                 reportedUser = session.getExpert() != null && session.getExpert().getUser() != null
-                        ? session.getExpert().getUser().getFullName() : "Creator";
+                        ? session.getExpert().getUser().getFullName()
+                        : "Creator";
                 reportedUserId = session.getExpert() != null && session.getExpert().getUser() != null
-                        ? session.getExpert().getUser().getId() : null;
+                        ? session.getExpert().getUser().getId()
+                        : null;
             } else {
                 reporterName = session.getExpert() != null && session.getExpert().getUser() != null
-                        ? session.getExpert().getUser().getFullName() : "Creator";
+                        ? session.getExpert().getUser().getFullName()
+                        : "Creator";
                 reportedUser = session.getCustomer() != null ? session.getCustomer().getFullName() : "Customer";
                 reportedUserId = session.getCustomer() != null ? session.getCustomer().getId() : null;
             }
@@ -406,15 +434,15 @@ public class CallService {
                 reportedUserId,
                 targetType != null ? targetType.toUpperCase() : "CREATOR",
                 reason != null ? reason : "Safety violation reported in call",
-                details != null && !details.isBlank() ? details : "Call incident logged for session " + callId
-        );
+                details != null && !details.isBlank() ? details : "Call incident logged for session " + callId);
         safetyReportRepository.save(report);
     }
 
     @Transactional(readOnly = true)
     public List<CallSessionResponse> getCustomerCallHistory(UUID customerId) {
-        org.springframework.data.domain.Pageable pageable =
-                org.springframework.data.domain.PageRequest.of(0, 50, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt"));
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, 50,
+                org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC,
+                        "createdAt"));
         return callSessionRepository.findByUserId(customerId, pageable)
                 .getContent()
                 .stream()
@@ -426,4 +454,3 @@ public class CallService {
         return agoraService.generateRtcToken(channelName, uid, AgoraService.Role.PUBLISHER);
     }
 }
-

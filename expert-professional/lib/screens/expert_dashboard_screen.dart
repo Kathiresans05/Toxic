@@ -203,15 +203,20 @@ class _ExpertDashboardScreenState extends State<ExpertDashboardScreen> {
       if (history != null) {
         int totalSecs = 0;
         int completedCount = 0;
+        int missedCount = 0;
         for (var c in history) {
           final s = (c['status'] ?? '').toString().toUpperCase();
-          if (s == 'ENDED' || s == 'COMPLETED') {
-            final int sec =
-                int.tryParse(c['durationSeconds']?.toString() ?? '0') ?? 0;
+          final int sec =
+              int.tryParse(c['durationSeconds']?.toString() ?? '0') ?? 0;
+          if ((s == 'ENDED' || s == 'COMPLETED') && sec > 0) {
             totalSecs += sec;
             completedCount++;
+          } else if (s == 'MISSED' || s == 'REQUESTED' || ((s == 'ENDED' || s == 'COMPLETED') && sec == 0)) {
+            missedCount++;
           }
         }
+        stats['missedCalls'] = missedCount;
+        stats['totalCalls'] = completedCount;
         if (totalSecs > 0) {
           final h = (totalSecs ~/ 3600).toString().padLeft(2, '0');
           final m = ((totalSecs % 3600) ~/ 60).toString().padLeft(2, '0');
@@ -1398,10 +1403,11 @@ class _CallHistoryViewState extends State<CallHistoryView> {
     if (_selectedCallFilter == 'All') return _callLogs;
     return _callLogs.where((log) {
       final status = (log['status'] ?? '').toString().toUpperCase();
+      final int secs = int.tryParse(log['durationSeconds']?.toString() ?? '0') ?? 0;
       if (_selectedCallFilter == 'Completed') {
-        return status == 'ENDED' || status == 'COMPLETED';
+        return (status == 'ENDED' || status == 'COMPLETED') && secs > 0;
       } else if (_selectedCallFilter == 'Missed') {
-        return status == 'MISSED' || status == 'REQUESTED';
+        return status == 'MISSED' || status == 'REQUESTED' || ((status == 'ENDED' || status == 'COMPLETED') && secs == 0);
       } else if (_selectedCallFilter == 'Cancelled') {
         return status == 'CANCELLED' || status == 'REJECTED';
       }
@@ -1506,7 +1512,7 @@ class _CallHistoryViewState extends State<CallHistoryView> {
                           log['status']?.toString().toUpperCase() ?? 'ENDED';
                       final String status =
                           (rawStatus == 'ENDED' || rawStatus == 'COMPLETED')
-                          ? 'COMPLETED'
+                          ? (durationSecs > 0 ? 'COMPLETED' : 'MISSED')
                           : (rawStatus == 'REJECTED' ||
                                 rawStatus == 'CANCELLED')
                           ? 'CANCELLED'

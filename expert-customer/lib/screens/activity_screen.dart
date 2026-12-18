@@ -349,13 +349,16 @@ class ActivityScreenState extends State<ActivityScreen> with SingleTickerProvide
           }
         }
         final callType = (item['callType'] ?? 'AUDIO').toString().toUpperCase();
+        final statusStr = (item['status'] ?? '').toString().toUpperCase();
+        final durationSecs = int.tryParse(item['durationSeconds']?.toString() ?? '0') ?? 0;
+        final bool isMissed = statusStr == 'MISSED' || statusStr == 'REJECTED' || statusStr == 'CANCELLED' || (durationSecs == 0 && statusStr != 'CONNECTED');
         final role = rawHeadline.isNotEmpty
             ? rawHeadline
             : (callType == 'VIDEO' ? 'Video Call' : 'Voice Call');
         final isVideo = callType == 'VIDEO';
-        final duration = _formatDuration(int.tryParse(item['durationSeconds']?.toString() ?? '0'));
+        final duration = isMissed ? 'Missed Call' : _formatDuration(durationSecs);
         final dateStr = _formatDateTime(item['createdAt']?.toString() ?? item['date']?.toString());
-        final amount = '₹${item['totalAmount'] ?? item['amount'] ?? '0'}';
+        final amount = isMissed ? '₹0' : '₹${item['totalAmount'] ?? item['amount'] ?? '0'}';
 
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
@@ -408,14 +411,22 @@ class ActivityScreenState extends State<ActivityScreen> with SingleTickerProvide
                     Row(
                       children: [
                         Icon(
-                          isVideo ? Icons.videocam_rounded : Icons.call_rounded,
+                          isMissed
+                              ? Icons.phone_missed_rounded
+                              : (isVideo ? Icons.videocam_rounded : Icons.call_rounded),
                           size: 13,
-                          color: const Color(0xFF10B981),
+                          color: isMissed ? const Color(0xFFDC2626) : const Color(0xFF10B981),
                         ),
                         const SizedBox(width: 4),
                         Text(
                           '$duration • $dateStr',
-                          style: TextStyle(color: isDark ? Colors.white60 : Colors.black45, fontSize: 11),
+                          style: TextStyle(
+                            color: isMissed
+                                ? const Color(0xFFDC2626)
+                                : (isDark ? Colors.white60 : Colors.black45),
+                            fontSize: 11,
+                            fontWeight: isMissed ? FontWeight.w600 : FontWeight.normal,
+                          ),
                         ),
                       ],
                     ),
