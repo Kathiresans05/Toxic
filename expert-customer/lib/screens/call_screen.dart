@@ -116,6 +116,9 @@ class _CallScreenState extends State<CallScreen> {
       await Permission.camera.request();
     }
     debugPrint('Microphone permission status: $micStatus');
+    if (micStatus.isGranted) {
+      _startBackgroundCallService();
+    }
 
     _engine = createAgoraRtcEngine();
     await _engine!.initialize(
@@ -349,7 +352,6 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   void _startCallFlow() async {
-    _startBackgroundCallService();
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final user = authProvider.user ?? {};
     final customerId = user['id'] ?? 'cust_1';
