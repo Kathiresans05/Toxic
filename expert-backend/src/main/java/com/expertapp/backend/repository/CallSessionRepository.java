@@ -19,8 +19,11 @@ public interface CallSessionRepository extends JpaRepository<CallSession, UUID> 
     Page<CallSession> findByCustomerId(UUID customerId, Pageable pageable);
     Page<CallSession> findByExpertId(UUID expertId, Pageable pageable);
 
-    @Query("SELECT c FROM CallSession c WHERE c.customer.id = :userId OR (c.expert IS NOT NULL AND c.expert.user.id = :userId) ORDER BY c.createdAt DESC")
+    @Query("SELECT c FROM CallSession c WHERE (c.customer.id = :userId AND (c.deletedByCustomer IS NULL OR c.deletedByCustomer = false)) OR (c.expert IS NOT NULL AND c.expert.user.id = :userId AND (c.deletedByExpert IS NULL OR c.deletedByExpert = false)) ORDER BY c.createdAt DESC")
     Page<CallSession> findByUserId(@org.springframework.data.repository.query.Param("userId") UUID userId, Pageable pageable);
+
+    @Query("SELECT c FROM CallSession c WHERE (c.customer.id = :userId AND (c.deletedByCustomer IS NULL OR c.deletedByCustomer = false)) OR (c.expert IS NOT NULL AND c.expert.user.id = :userId AND (c.deletedByExpert IS NULL OR c.deletedByExpert = false))")
+    List<CallSession> findAllVisibleForUser(@org.springframework.data.repository.query.Param("userId") UUID userId);
     Page<CallSession> findByStatus(CallStatus status, Pageable pageable);
     List<CallSession> findByStatus(CallStatus status);
     long countByStatus(CallStatus status);

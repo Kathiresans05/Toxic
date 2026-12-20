@@ -59,6 +59,12 @@ public class CallSession {
     @Column(name = "expert_earnings", precision = 10, scale = 2)
     private BigDecimal expertEarnings = BigDecimal.ZERO;
 
+    @Column(name = "deleted_by_customer")
+    private Boolean deletedByCustomer = false;
+
+    @Column(name = "deleted_by_expert")
+    private Boolean deletedByExpert = false;
+
     @Column(name = "created_at", updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -92,6 +98,12 @@ public class CallSession {
 
     public ExpertProfile getExpert() { return expert; }
     public void setExpert(ExpertProfile expert) { this.expert = expert; }
+
+    public boolean isDeletedByCustomer() { return Boolean.TRUE.equals(deletedByCustomer); }
+    public void setDeletedByCustomer(boolean deletedByCustomer) { this.deletedByCustomer = deletedByCustomer; }
+
+    public boolean isDeletedByExpert() { return Boolean.TRUE.equals(deletedByExpert); }
+    public void setDeletedByExpert(boolean deletedByExpert) { this.deletedByExpert = deletedByExpert; }
 
     public CallType getCallType() { return callType; }
     public void setCallType(CallType callType) { this.callType = callType; }

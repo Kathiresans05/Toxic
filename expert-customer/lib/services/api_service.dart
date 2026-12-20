@@ -293,5 +293,30 @@ class ApiService {
       return false;
     }
   }
+
+  Future<bool> deleteCallHistoryItem(String callId) async {
+    try {
+      await CallHistoryService().deleteLocalCall(callId);
+      if (callId.isNotEmpty) {
+        final response = await _dio.delete('/calls/history/$callId');
+        return response.statusCode == 200;
+      }
+      return true;
+    } catch (e) {
+      print('Delete Call History Error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> clearCallHistory() async {
+    try {
+      await CallHistoryService().clearLocalCalls();
+      final response = await _dio.delete('/calls/history');
+      return response.statusCode == 200;
+    } catch (e) {
+      print('Clear Call History Error: $e');
+      return false;
+    }
+  }
 }
 

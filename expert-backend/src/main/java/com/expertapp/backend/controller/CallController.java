@@ -78,6 +78,29 @@ public class CallController {
         return ResponseEntity.ok(callService.getCustomerCallHistory(userPrincipal.getId()));
     }
 
+    @DeleteMapping("/history/{callId}")
+    @Operation(summary = "Hide/delete a single call history item for the current user or creator")
+    public ResponseEntity<Map<String, Object>> deleteCallHistoryItem(
+            @AuthenticationPrincipal UserPrincipal userPrincipal,
+            @PathVariable String callId) {
+        if (userPrincipal == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+        callService.deleteCallHistoryItem(userPrincipal.getId(), callId);
+        return ResponseEntity.ok(Map.of("deleted", true, "callId", callId));
+    }
+
+    @DeleteMapping("/history")
+    @Operation(summary = "Clear all call history for the current user or creator")
+    public ResponseEntity<Map<String, Object>> clearCallHistory(
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        if (userPrincipal == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
+        int cleared = callService.clearCallHistory(userPrincipal.getId());
+        return ResponseEntity.ok(Map.of("cleared", cleared));
+    }
+
     @GetMapping("/token")
     @Operation(summary = "Get an Agora RTC token for channel and numeric UID")
     public ResponseEntity<Map<String, Object>> getAgoraToken(

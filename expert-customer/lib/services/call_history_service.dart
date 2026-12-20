@@ -140,4 +140,46 @@ class CallHistoryService {
 
     return list;
   }
+
+  /// Remove a single call record from the current user's local cache
+  Future<void> deleteLocalCall(String callId) async {
+    try {
+      final key = await _getUserScopedKey();
+      if (key == null || callId.isEmpty) return;
+      final prefs = await SharedPreferences.getInstance();
+      final rawList = prefs.getStringList(key) ?? [];
+      final List<String> kept = [];
+
+      for (final raw in rawList) {
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map<String, dynamic>) {
+            final rCallId = decoded['callId']?.toString() ?? '';
+            final rId = decoded['id']?.toString() ?? '';
+            if (rCallId == callId || rId == callId) {
+              continue;
+            }
+          }
+          kept.add(raw);
+        } catch (_) {
+          kept.add(raw);
+        }
+      }
+      await prefs.setStringList(key, kept);
+    } catch (e) {
+      debugPrint('Error deleting local call history: $e');
+    }
+  }
+
+  /// Clear all locally cached call records for the current user
+  Future<void> clearLocalCalls() async {
+    try {
+      final key = await _getUserScopedKey();
+      if (key == null) return;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(key);
+    } catch (e) {
+      debugPrint('Error clearing local call history: $e');
+    }
+  }
 }

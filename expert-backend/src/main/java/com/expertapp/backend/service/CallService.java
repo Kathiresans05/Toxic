@@ -450,6 +450,42 @@ public class CallService {
                 .toList();
     }
 
+    @Transactional
+    public void deleteCallHistoryItem(UUID userId, String callIdOrUuid) {
+        Optional<CallSession> sessionOpt = callSessionRepository.findByCallId(callIdOrUuid);
+        if (sessionOpt.isEmpty()) {
+            try {
+                sessionOpt = callSessionRepository.findById(UUID.fromString(callIdOrUuid));
+            } catch (Exception ignored) {}
+        }
+        sessionOpt.ifPresent(session -> {
+            if (session.getCustomer() != null && session.getCustomer().getId().equals(userId)) {
+                session.setDeletedByCustomer(true);
+            }
+            if (session.getExpert() != null && session.getExpert().getUser() != null
+                    && session.getExpert().getUser().getId().equals(userId)) {
+                session.setDeletedByExpert(true);
+            }
+            callSessionRepository.save(session);
+        });
+    }
+
+    @Transactional
+    public int clearCallHistory(UUID userId) {
+        List<CallSession> sessions = callSessionRepository.findAllVisibleForUser(userId);
+        for (CallSession session : sessions) {
+            if (session.getCustomer() != null && session.getCustomer().getId().equals(userId)) {
+                session.setDeletedByCustomer(true);
+            }
+            if (session.getExpert() != null && session.getExpert().getUser() != null
+                    && session.getExpert().getUser().getId().equals(userId)) {
+                session.setDeletedByExpert(true);
+            }
+        }
+        callSessionRepository.saveAll(sessions);
+        return sessions.size();
+    }
+
     public String generateTokenForChannel(String channelName, long uid) {
         return agoraService.generateRtcToken(channelName, uid, AgoraService.Role.PUBLISHER);
     }

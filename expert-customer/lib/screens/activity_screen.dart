@@ -90,6 +90,83 @@ class ActivityScreenState extends State<ActivityScreen> with SingleTickerProvide
     await _apiService.updateFavorites(updated);
   }
 
+  String _resolveCallKey(Map<dynamic, dynamic> item) {
+    final callId = item['callId']?.toString().trim() ?? '';
+    if (callId.isNotEmpty) return callId;
+    return item['id']?.toString().trim() ?? '';
+  }
+
+  Future<void> _confirmDeleteCall(Map<dynamic, dynamic> item) async {
+    final callKey = _resolveCallKey(item);
+    final name = (item['expertName'] ?? item['name'] ?? 'Creator').toString();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Call History'),
+        content: Text('Remove call with $name from your history?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() {
+      _liveCallHistory.removeWhere((e) =>
+          identical(e, item) ||
+          (callKey.isNotEmpty && e is Map && _resolveCallKey(e) == callKey));
+    });
+    if (callKey.isNotEmpty) {
+      await _apiService.deleteCallHistoryItem(callKey);
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Call removed from history')),
+      );
+    }
+  }
+
+  Future<void> _confirmClearAllHistory() async {
+    if (_liveCallHistory.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Clear Call History'),
+        content: const Text('Are you sure you want to clear all your call history?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            child: const Text('Clear All'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() {
+      _liveCallHistory = [];
+    });
+    await _apiService.clearCallHistory();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Call history cleared')),
+      );
+    }
+  }
+
   @override
   void dispose() {
     _tabController.dispose();
@@ -156,6 +233,14 @@ class ActivityScreenState extends State<ActivityScreen> with SingleTickerProvide
           'Calls & Favorites',
           style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20, color: Colors.white, letterSpacing: 0.2),
         ),
+        actions: [
+          if (_liveCallHistory.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.delete_sweep_outlined, color: Colors.white),
+              tooltip: 'Clear Call History',
+              onPressed: _confirmClearAllHistory,
+            ),
+        ],
         centerTitle: false,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
@@ -436,9 +521,19 @@ class ActivityScreenState extends State<ActivityScreen> with SingleTickerProvide
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    amount,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFFC89153)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        amount,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFFC89153)),
+                      ),
+                      const SizedBox(width: 6),
+                      GestureDetector(
+                        onTap: () => _confirmDeleteCall(item),
+                        child: Icon(Icons.delete_outline_rounded, size: 18, color: Colors.grey.shade400),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 6),
                   InkWell(

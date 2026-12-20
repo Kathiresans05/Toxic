@@ -118,6 +118,27 @@ class ApiService {
     }
   }
 
+  Future<bool> deleteCallHistoryItem(String callId) async {
+    try {
+      if (callId.isEmpty) return false;
+      final response = await _dio.delete('/calls/history/$callId');
+      return response.statusCode == 200;
+    } catch (e) {
+      print('Delete Call History Error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> clearCallHistory() async {
+    try {
+      final response = await _dio.delete('/calls/history');
+      return response.statusCode == 200;
+    } catch (e) {
+      print('Clear Call History Error: $e');
+      return false;
+    }
+  }
+
   Future<List<dynamic>?> getExpertReviews() async {
     try {
       final response = await _dio.get('/experts/reviews');

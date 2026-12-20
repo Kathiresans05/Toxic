@@ -1415,6 +1415,90 @@ class _CallHistoryViewState extends State<CallHistoryView> {
     }).toList();
   }
 
+  String _resolveCallKey(Map<dynamic, dynamic> log) {
+    final callId = log['callId']?.toString().trim() ?? '';
+    if (callId.isNotEmpty) return callId;
+    return log['id']?.toString().trim() ?? '';
+  }
+
+  Future<void> _confirmDeleteCallLog(Map<dynamic, dynamic> log, String name) async {
+    final callKey = _resolveCallKey(log);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: ExpertColors.cardBg,
+        title: const Text('Delete Call History', style: TextStyle(color: Colors.white)),
+        content: Text(
+          'Remove call with $name from your history? Your earnings will not be affected.',
+          style: const TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() {
+      _callLogs.removeWhere((e) =>
+          identical(e, log) ||
+          (callKey.isNotEmpty && e is Map && _resolveCallKey(e) == callKey));
+    });
+    if (callKey.isNotEmpty) {
+      await ApiService().deleteCallHistoryItem(callKey);
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Call removed from history')),
+      );
+    }
+  }
+
+  Future<void> _confirmClearAllCallLogs() async {
+    if (_callLogs.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: ExpertColors.cardBg,
+        title: const Text('Clear Call History', style: TextStyle(color: Colors.white)),
+        content: const Text(
+          'Clear all call history from your view? Your total earnings and stats will remain safe.',
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            child: const Text('Clear All'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() {
+      _callLogs = [];
+    });
+    await ApiService().clearCallHistory();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Call history cleared')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -1423,15 +1507,28 @@ class _CallHistoryViewState extends State<CallHistoryView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header
-          const Center(
-            child: Text(
-              'Call History',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const SizedBox(width: 40),
+              const Text(
+                'Call History',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            ),
+              _callLogs.isNotEmpty
+                  ? IconButton(
+                      onPressed: _confirmClearAllCallLogs,
+                      icon: const Icon(Icons.delete_sweep_outlined, color: Colors.redAccent, size: 22),
+                      tooltip: 'Clear All',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 40, minHeight: 32),
+                    )
+                  : const SizedBox(width: 40),
+            ],
           ),
           const SizedBox(height: 20),
 
@@ -1572,13 +1669,27 @@ class _CallHistoryViewState extends State<CallHistoryView> {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                Text(
-                                  '₹${earning.toStringAsFixed(2)}',
-                                  style: const TextStyle(
-                                    color: ExpertColors.primaryYellow,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '₹${earning.toStringAsFixed(2)}',
+                                      style: const TextStyle(
+                                        color: ExpertColors.primaryYellow,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    GestureDetector(
+                                      onTap: () => _confirmDeleteCallLog(log, name),
+                                      child: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        color: Colors.white54,
+                                        size: 18,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 const SizedBox(height: 6),
                                 Container(
